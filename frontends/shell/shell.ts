@@ -408,13 +408,15 @@ const formats: Record<string, (value: number) => string> = {
   assetBytes: kilobytes, heapBytes: megabytes, anonBytes: megabytes, fileBytes: megabytes,
 };
 
-// The ranking of a table or column by median, lower being better for every metric shown.
-// Only series with enough samples take part, so one lucky value cannot win; ties share a place.
-const minSamples = 5;
+// The ranking of a table or column by median, lower being better for every ranked metric;
+// ties share a place. Each cell shows its number of samples next to it.
 function ranking(rows: (Summary | undefined)[]): (row: Summary) => number | undefined {
-  const medians = rows.flatMap((row) => (row && row.samples >= minSamples ? [row.median] : []));
-  return (row) => (row.samples >= minSamples ? 1 + medians.filter((median) => median < row.median).length : undefined);
+  const medians = rows.flatMap((row) => (row ? [row.median] : []));
+  return (row) => 1 + medians.filter((median) => median < row.median).length;
 }
+// Cached files are not ranked: the kernel frees them when memory is needed, so neither more
+// nor less of them is better.
+const unranked = () => undefined;
 
 // One cell: place in the ranking, the median, then the 90th percentile and the number of samples.
 function statCell(row: Summary | undefined, rankOf: (row: Summary) => number | undefined, extra: (string | Node)[] = []) {
@@ -469,7 +471,8 @@ async function renderStats() {
   const frontendMetrics = ["paintMs", "loadMs", "assetBytes", "heapBytes"];
   const backendMetrics = ["anonBytes", "fileBytes"];
   const frontendRank = frontendMetrics.map((metric) => ranking(frontends.map((frontend) => find(data.frontends, metric, frontend))));
-  const backendRank = backendMetrics.map((metric) => ranking(backends.map((backend) => find(data.backends, metric, undefined, backend))));
+  const backendRank = backendMetrics.map((metric) =>
+    metric === "fileBytes" ? unranked : ranking(backends.map((backend) => find(data.backends, metric, undefined, backend))));
   panel.replaceChildren(
     statTable("statsRequests", "statsRequestsNote", backends.map((id) => backendNames[id]),
       frontends.map((frontend) => [frontendNames[frontend], backends.map((backend) => requestCell(frontend, backend))])),
