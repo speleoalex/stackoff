@@ -408,12 +408,21 @@ const formats: Record<string, (value: number) => string> = {
   assetBytes: kilobytes, heapBytes: megabytes, anonBytes: megabytes, fileBytes: megabytes,
 };
 
+// The winner of a table or column: the lowest median (lower is better for every metric),
+// among the series with enough samples for one lucky value not to win.
+const minSamples = 5;
+function lowest(rows: (Summary | undefined)[]): number | undefined {
+  const medians = rows.flatMap((row) => (row && row.samples >= minSamples ? [row.median] : []));
+  return medians.length > 0 ? Math.min(...medians) : undefined;
+}
+
 // One cell: the median, then the 90th percentile and the number of samples.
-function statCell(row: Summary | undefined, extra: (string | Node)[] = []) {
+function statCell(row: Summary | undefined, best: number | undefined, extra: (string | Node)[] = []) {
   if (!row) return h("td", { class: "muted" }, "–");
   const format = formats[row.metric];
-  return h("td", {},
-    h("strong", {}, format(row.median)),
+  const wins = row.samples >= minSamples && row.median === best;
+  return h("td", wins ? { class: "best" } : {},
+    h("strong", {}, ...(wins ? [h("span", { role: "img", "aria-label": t("best"), title: t("best") }, "🏆"), " "] : []), format(row.median)),
     ...extra,
     h("small", { class: "muted" }, `p90 ${format(row.p90)} · n ${row.samples}`),
   );
@@ -449,17 +458,23 @@ async function renderStats() {
   const requestCell = (frontend: Frontend, backend: Backend) => {
     const [server, network] = ["serverMs", "networkMs"].map((metric) => find(data.requests, metric, frontend, backend));
     const split = server && network ? [h("small", {}, `${t("server")} ${ms(server.median)} · ${t("network")} ${ms(network.median)}`)] : [];
-    return statCell(find(data.requests, "totalMs", frontend, backend), split);
+    return statCell(find(data.requests, "totalMs", frontend, backend), fastest, split);
   };
+  // One winner for the request table, the fastest combination; one per column in the others.
+  const fastest = lowest(data.requests.filter((row) => row.metric === "totalMs"));
+  const frontendMetrics = ["paintMs", "loadMs", "assetBytes", "heapBytes"];
+  const backendMetrics = ["anonBytes", "fileBytes"];
+  const frontendBest = frontendMetrics.map((metric) => lowest(frontends.map((frontend) => find(data.frontends, metric, frontend))));
+  const backendBest = backendMetrics.map((metric) => lowest(backends.map((backend) => find(data.backends, metric, undefined, backend))));
   panel.replaceChildren(
     statTable("statsRequests", "statsRequestsNote", backends.map((id) => backendNames[id]),
       frontends.map((frontend) => [frontendNames[frontend], backends.map((backend) => requestCell(frontend, backend))])),
-    statTable("statsFrontends", "statsFrontendsNote", ["paintMs", "loadMs", "assetBytes", "heapBytes"].map((metric) => t(metric as MessageKey)),
+    statTable("statsFrontends", "statsFrontendsNote", frontendMetrics.map((metric) => t(metric as MessageKey)),
       frontends.map((frontend) => [frontendNames[frontend],
-        ["paintMs", "loadMs", "assetBytes", "heapBytes"].map((metric) => statCell(find(data.frontends, metric, frontend)))])),
+        frontendMetrics.map((metric, column) => statCell(find(data.frontends, metric, frontend), frontendBest[column]))])),
     statTable("statsBackends", "statsBackendsNote", [t("anon"), t("file")],
       backends.map((backend) => [backendNames[backend],
-        ["anonBytes", "fileBytes"].map((metric) => statCell(find(data.backends, metric, undefined, backend)))])),
+        backendMetrics.map((metric, column) => statCell(find(data.backends, metric, undefined, backend), backendBest[column]))])),
   );
 }
 

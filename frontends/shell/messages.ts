@@ -46,13 +46,13 @@ const it = {
   loading: "Caricamento…",
   statsTitle: "Velocità e memoria di ogni combinazione",
   statsIntro:
-    "Misure raccolte dai browser di chi usa la demo, gli ultimi 100 valori di ogni serie. In grassetto la mediana, sotto il 90° percentile (p90) e il numero di campioni (n).",
+    "Misure raccolte dai browser di chi usa la demo, gli ultimi 100 valori di ogni serie. In grassetto la mediana, sotto il 90° percentile (p90) e il numero di campioni (n). 🏆 segna il valore più basso della tabella delle richieste e di ogni colonna delle altre, tra le serie con almeno 5 campioni.",
   statsRequests: "Richieste GET: tempo totale",
   statsRequestsNote:
     "Righe: frontend, colonne: backend. Il tempo del server dipende dal backend, la rete anche da dove si trova il browser. Contano solo le letture riuscite.",
   statsFrontends: "Caricamento dei frontend",
   statsFrontendsNote:
-    "Prima visualizzazione e caricamento completo includono anche le visite con i file già nella cache del browser. La memoria JavaScript si misura solo in Chrome ed Edge.",
+    "Prima visualizzazione e caricamento completo includono anche le visite con i file già nella cache del browser. La memoria JavaScript si misura solo in Chrome ed Edge, e solo restando sul frontend una trentina di secondi: il browser la misura alla sua prossima pulizia della memoria.",
   statsBackends: "Memoria dei backend",
   statsBackendsNote: "Un campione al minuto per backend, mentre qualcuno lo usa.",
   statsUnavailable: "Le statistiche non sono disponibili in questo momento.",
@@ -60,6 +60,7 @@ const it = {
   loadMs: "Caricamento completo",
   assetBytes: "HTML, JS e CSS",
   heapBytes: "Memoria JavaScript",
+  best: "Il migliore",
 };
 
 const en: Record<keyof typeof it, string> = {
@@ -109,13 +110,13 @@ const en: Record<keyof typeof it, string> = {
   loading: "Loading…",
   statsTitle: "Speed and memory of every combination",
   statsIntro:
-    "Measured in the browsers of the people using the demo, the latest 100 values of each series. The median in bold, below it the 90th percentile (p90) and the number of samples (n).",
+    "Measured in the browsers of the people using the demo, the latest 100 values of each series. The median in bold, below it the 90th percentile (p90) and the number of samples (n). 🏆 marks the lowest value of the request table and of each column of the others, among the series with at least 5 samples.",
   statsRequests: "GET requests: total time",
   statsRequestsNote:
     "Rows: frontends, columns: backends. Server time depends on the backend, network time also on where the browser is. Successful reads only.",
   statsFrontends: "Frontend loading",
   statsFrontendsNote:
-    "First paint and full load include visits with the files already in the browser cache. JavaScript memory is measured in Chrome and Edge only.",
+    "First paint and full load include visits with the files already in the browser cache. JavaScript memory is measured in Chrome and Edge only, and only after about thirty seconds on the frontend: the browser measures it at its next garbage collection.",
   statsBackends: "Backend memory",
   statsBackendsNote: "One sample a minute per backend, while someone uses it.",
   statsUnavailable: "Statistics are not available right now.",
@@ -123,6 +124,7 @@ const en: Record<keyof typeof it, string> = {
   loadMs: "Full load",
   assetBytes: "HTML, JS and CSS",
   heapBytes: "JavaScript memory",
+  best: "The best",
 };
 
 export const messages = { it, en };
