@@ -1,0 +1,10 @@
+[Unit]
+Description=StackOff backend: C++
+
+[Service]
+Environment=PORT=9105
+ExecStart=/opt/stackoff/cpp/stackoff-cpp
+MemoryMax=32M
+
+[Install]
+WantedBy=multi-user.target

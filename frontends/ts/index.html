@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StackOff · TypeScript</title>
+  <link rel="icon" href="../shell/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../common/app.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1 data-text="appTitle"></h1>
+      <button type="button" id="language" data-text="switchLanguage"></button>
+    </header>
+    <nav>
+      <a href="#/orders" data-view="orders" data-text="navOrders"></a>
+      <a href="#/new" data-view="new" data-text="navNew"></a>
+      <a href="#/stats" data-view="stats" data-text="navStats"></a>
+    </nav>
+    <section id="view" aria-live="polite"></section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

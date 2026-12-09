@@ -1,0 +1,13 @@
+{
+  "name": "stackoff-tools",
+  "private": true,
+  "description": "Build-time tools only: type checking and syntax highlighting. Nothing here ships to the browser or the server.",
+  "scripts": {
+    "check": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "highlight.js": "^11.12.0",
+    "typescript": "^7.0.2"
+  }
+}

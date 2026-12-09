@@ -1,0 +1,11 @@
+[Unit]
+Description=StackOff backend: Java
+
+[Service]
+Environment=PORT=9103
+# Same JVM flags as tools/backend.sh. sqlite-jdbc unpacks its native library into the private /tmp.
+ExecStart=/usr/bin/java -Xms8m -Xmx48m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-UsePerfData -jar /opt/stackoff/java/stackoff-java.jar
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

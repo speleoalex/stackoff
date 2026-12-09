@@ -1,0 +1,7 @@
+[Unit]
+Description=StackOff: restore the seed orders
+
+[Service]
+Type=oneshot
+Restart=no
+ExecStart=/usr/bin/sqlite3 /var/lib/stackoff/stackoff.db ".timeout 5000" ".read /opt/stackoff/db/seed.sql"

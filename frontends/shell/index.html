@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StackOff</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./shell.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#/"><strong>StackOff</strong> <span data-text="tagline"></span></a>
+    <div class="pickers">
+      <nav id="frontends" data-label="frontend"></nav>
+      <nav id="backends" data-label="backend"></nav>
+    </div>
+    <div class="actions">
+      <a id="view-switch" href="#/compare/list-orders"></a>
+      <button type="button" id="language" data-text="switchLanguage"></button>
+    </div>
+  </header>
+
+  <main id="demo">
+    <iframe id="app" data-title="appFrame"></iframe>
+    <aside>
+      <section aria-labelledby="latency-title">
+        <h2 id="latency-title" data-text="latency"></h2>
+        <ol id="requests" aria-live="polite"></ol>
+        <details id="timing-code"><summary data-text="howTiming"></summary></details>
+      </section>
+      <section aria-labelledby="memory-title">
+        <h2 id="memory-title" data-text="memory"></h2>
+        <div id="memory"></div>
+        <details id="memory-code"><summary data-text="howMemory"></summary></details>
+      </section>
+      <section aria-labelledby="code-title">
+        <h2 id="code-title" data-text="code"></h2>
+        <div id="code"></div>
+      </section>
+    </aside>
+  </main>
+
+  <main id="compare" hidden>
+    <h2 data-text="compareTitle"></h2>
+    <nav id="snippets"></nav>
+    <div id="compare-code" class="compare-grid"></div>
+  </main>
+
+  <footer><p data-text="noisy"></p></footer>
+  <script type="module" src="./shell.ts"></script>
+</body>
+</html>

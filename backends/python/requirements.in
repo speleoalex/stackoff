@@ -1,0 +1,6 @@
+# Direct dependencies of the Python backend. requirements.txt pins them and everything they
+# pull in, with hashes; regenerate it with:
+#   uv pip compile requirements.in --generate-hashes --python-version 3.12 --python-platform x86_64-manylinux_2_28 -o requirements.txt
+fastapi
+pydantic
+uvicorn

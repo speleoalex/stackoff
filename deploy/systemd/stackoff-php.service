@@ -1,0 +1,11 @@
+[Unit]
+Description=StackOff backend: PHP (its own PHP-FPM master, so the cgroup counts every worker)
+
+[Service]
+Type=notify
+ExecStart=/usr/sbin/php-fpm8.3 --nodaemonize --fpm-config /opt/stackoff/deploy/php-fpm.conf
+ExecReload=/bin/kill -USR2 $MAINPID
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,211 @@
+openapi: 3.1.0
+info:
+  title: StackOff orders API
+  version: 0.1.0
+  description: |
+    The one contract that every StackOff backend implements. In production each backend is
+    reached at `/api/<language>/` (the reverse proxy strips the prefix), so the paths below are
+    relative to the backend root.
+
+    Rules every implementation must follow:
+    - every response carries `Server-Timing: app;dur=<milliseconds>` with the time spent in the
+      handler, so the browser can split network time from server time;
+    - JSON responses use `Content-Type: application/json`;
+    - money is an integer number of cents (`totalCents`);
+    - errors use the `Error` schema.
+
+    The conformance suite in `conformance/` checks all of this against a running backend.
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      responses:
+        '200':
+          description: The backend is up and the database is reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: ok }
+  /orders:
+    get:
+      summary: List orders, oldest first
+      parameters:
+        - name: customer
+          in: query
+          description: Case-insensitive substring of the customer name
+          schema: { type: string, maxLength: 80 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/Status' }
+      responses:
+        '200':
+          description: Orders matching every given filter
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Order' }
+        '400':
+          description: Unknown status value
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    post:
+      summary: Create an order
+      description: >-
+        Needs the write password, `WRITE_PASSWORD` in the backend's environment. Without it
+        every write is refused. The password is checked before the body is parsed.
+      security: [{ writePassword: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewOrder' }
+      responses:
+        '201':
+          description: Created; the body is the stored order with its generated number
+          headers:
+            Location:
+              description: Path of the new order, e.g. `/orders/42`
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400':
+          description: Malformed JSON or invalid fields
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: Missing or wrong write password
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /orders/{id}:
+    get:
+      summary: One order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: The order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400':
+          description: The id is not a positive integer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: No order with that id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /stats/customers:
+    get:
+      summary: Orders and total per customer, highest total first
+      responses:
+        '200':
+          description: One row per customer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [customer, orders, totalCents]
+                  properties:
+                    customer: { type: string }
+                    orders: { type: integer, minimum: 1 }
+                    totalCents: { type: integer, minimum: 1 }
+  /info:
+    get:
+      summary: What this backend is and how much memory it uses right now
+      responses:
+        '200':
+          description: Runtime facts, measured at request time
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Info' }
+components:
+  securitySchemes:
+    writePassword:
+      type: http
+      scheme: bearer
+      description: '`Authorization: Bearer <password>`'
+  schemas:
+    Status:
+      type: string
+      enum: [pending, shipped, delivered]
+    Order:
+      type: object
+      required: [id, number, customer, totalCents, status, createdBy]
+      properties:
+        id: { type: integer, minimum: 1 }
+        number: { type: string, pattern: '^[0-9]{4}-[0-9]{3,}$' }
+        customer: { type: string, minLength: 1, maxLength: 80 }
+        totalCents: { type: integer, minimum: 1, maximum: 100000000 }
+        status: { $ref: '#/components/schemas/Status' }
+        createdBy:
+          type: string
+          description: Backend that created the order (`seed` for the initial data)
+    NewOrder:
+      type: object
+      required: [customer, totalCents]
+      additionalProperties: false
+      properties:
+        customer:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Trimmed before validation
+        totalCents: { type: integer, minimum: 1, maximum: 100000000 }
+        status: { $ref: '#/components/schemas/Status' }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum: [bad_request, unauthorized, validation, not_found, internal]
+        fields:
+          type: object
+          description: For `validation`, the message for each invalid field
+          additionalProperties: { type: string }
+    Info:
+      type: object
+      required: [backend, language, runtime, framework, server, pid, uptimeSeconds, memory]
+      properties:
+        backend: { type: string, description: 'Short id: ts, php, java, dotnet, cpp, python' }
+        language: { type: string, examples: ['TypeScript 5'] }
+        runtime: { type: string, examples: ['Bun 1.4.0'] }
+        framework:
+          type: string
+          description: The application framework, or `none`
+          examples: ['none', 'FastAPI 0.166.0, Pydantic 2.14.4']
+        server:
+          type: string
+          description: The HTTP server that accepts the connections (the reverse proxy aside)
+          examples: ['Bun.serve', 'Kestrel', 'PHP-FPM', 'Uvicorn 0.56.0']
+        pid: { type: integer }
+        uptimeSeconds: { type: number, minimum: 0 }
+        memory:
+          type: object
+          required: [currentBytes, peakBytes, source]
+          properties:
+            currentBytes: { type: integer, minimum: 1 }
+            peakBytes: { type: integer, minimum: 1 }
+            source:
+              type: string
+              enum: [cgroup, process]
+              description: |
+                `cgroup` when running as a `stackoff-*.service` systemd unit: memory of the whole
+                service, every process included (the only fair number for PHP-FPM).
+                `process` otherwise: VmRSS and VmHWM of this process from /proc/self/status.

@@ -1,0 +1,43 @@
+/* Styles shared by the three frontends. Light and dark theme follow the system. */
+:root {
+  color-scheme: light dark;
+  --accent: light-dark(#0b57d0, #8ab4f8);
+  --line: color-mix(in srgb, currentColor 18%, transparent);
+  --muted: color-mix(in srgb, currentColor 65%, transparent);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+body { margin: 0; }
+main { max-width: 44rem; margin: 0 auto; padding: 1rem; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 1.5rem; }
+nav { display: flex; gap: 0.25rem; flex-wrap: wrap; margin: 0.75rem 0 1rem; border-bottom: 1px solid var(--line); }
+nav a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.75rem;
+  color: inherit; text-decoration: none; border-bottom: 3px solid transparent;
+}
+nav a[aria-current="page"] { border-bottom-color: var(--accent); font-weight: 600; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+form { display: grid; gap: 0.75rem; }
+.filters { grid-template-columns: 1fr minmax(8rem, auto); align-items: end; }
+label { display: grid; gap: 0.25rem; }
+button, input, select { font: inherit; min-height: 44px; padding: 0 0.75rem; box-sizing: border-box; }
+button[type="submit"] { justify-self: start; }
+[aria-invalid="true"] { border: 2px solid light-dark(#b71c1c, #ef9a9a); }
+.field-error, .error { color: light-dark(#b71c1c, #ef9a9a); }
+.field-error { font-size: 0.9em; }
+ul { list-style: none; padding: 0; margin: 0; }
+li { border-bottom: 1px solid var(--line); }
+li > a, li > span { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 0.75rem 0.25rem; }
+li > a { color: inherit; text-decoration: none; }
+li > a:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.status { color: var(--muted); font-size: 0.9em; margin-left: 0.5rem; }
+.total { text-align: right; font-weight: bold; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.6rem 0.25rem; border-bottom: 1px solid var(--line); text-align: left; }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 30rem) { .filters { grid-template-columns: 1fr; } }

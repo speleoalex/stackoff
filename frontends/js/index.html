@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StackOff · HTML + JS</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../common/app.css">
+  <!-- No build step: the browser loads these modules exactly as they are in the repository. -->
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1 data-text="appTitle"></h1>
+      <button type="button" id="language" data-text="switchLanguage"></button>
+    </header>
+    <nav>
+      <a href="#/orders" data-view="orders" data-text="navOrders"></a>
+      <a href="#/new" data-view="new" data-text="navNew"></a>
+      <a href="#/stats" data-view="stats" data-text="navStats"></a>
+    </nav>
+    <section id="view" aria-live="polite"></section>
+  </main>
+
+  <!-- The views. main.js clones a template, puts the words of the current language in every
+       [data-text] and the data in every [data-field]. -->
+  <template id="loading"><p data-text="loading"></p></template>
+  <template id="error"><p class="error" role="alert" data-text="error"></p></template>
+
+  <template id="orders-view">
+    <form class="filters" role="search">
+      <label><span data-text="search"></span> <input type="search" name="customer" maxlength="80"></label>
+      <label><span data-text="statusFilter"></span>
+        <select name="status"><option value="" data-text="allStatuses"></option></select>
+      </label>
+    </form>
+    <div data-results><p data-text="loading"></p></div>
+  </template>
+  <template id="order-row">
+    <li><a><span><strong data-field="number"></strong> <span data-field="customer"></span><span class="status" data-field="status"></span></span><span data-field="amount"></span></a></li>
+  </template>
+  <template id="empty-row"><li><span data-text="empty"></span></li></template>
+  <template id="total"><p class="total"><span data-text="total"></span>: <span data-field="total"></span></p></template>
+
+  <template id="order-view">
+    <h2><span data-text="number"></span> <span data-field="number"></span></h2>
+    <dl>
+      <dt data-text="customer"></dt><dd data-field="customer"></dd>
+      <dt data-text="amount"></dt><dd data-field="amount"></dd>
+      <dt data-text="status"></dt><dd data-field="status"></dd>
+      <dt data-text="createdBy"></dt><dd data-field="createdBy"></dd>
+    </dl>
+    <p><a href="#/orders" data-text="backToList"></a></p>
+  </template>
+  <template id="not-found">
+    <p role="alert" data-text="notFound"></p>
+    <p><a href="#/orders" data-text="backToList"></a></p>
+  </template>
+
+  <!-- novalidate on purpose: the backend validates, and that is the code on display. -->
+  <template id="new-view">
+    <form novalidate>
+      <label><span data-text="customer"></span>
+        <input name="customer" autocomplete="off" aria-describedby="customer-error"></label>
+      <span class="field-error" id="customer-error" data-error-for="customer"></span>
+      <label><span data-text="amount"></span>
+        <input name="totalCents" inputmode="decimal" aria-describedby="totalCents-error"></label>
+      <span class="field-error" id="totalCents-error" data-error-for="totalCents"></span>
+      <label><span data-text="status"></span>
+        <select name="status" aria-describedby="status-error"></select></label>
+      <span class="field-error" id="status-error" data-error-for="status"></span>
+      <label><span data-text="password"></span>
+        <input name="password" type="password" autocomplete="off" aria-describedby="password-error"></label>
+      <span class="field-error" id="password-error" data-error-for="password"></span>
+      <button type="submit" data-text="create"></button>
+      <div data-message></div>
+    </form>
+  </template>
+
+  <template id="stats-view">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col" data-text="customer"></th>
+          <th scope="col" class="number" data-text="orders"></th>
+          <th scope="col" class="number" data-text="total"></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </template>
+  <template id="stats-row">
+    <tr><td data-field="customer"></td><td class="number" data-field="orders"></td><td class="number" data-field="total"></td></tr>
+  </template>
+</body>
+</html>

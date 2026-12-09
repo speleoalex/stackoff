@@ -1,0 +1,59 @@
+# StackOff site block. Installed as /etc/caddy/stackoff.caddy and imported by the main Caddyfile
+# (`import stackoff.caddy`), so the other sites on the server are never edited.
+stackoff.sparkilla.com {
+	encode zstd gzip
+
+	header {
+		# Everything is served from this origin: no CDN, no inline scripts or styles.
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	# Each backend serves the contract at its own root: strip /api/<name>.
+	handle_path /api/ts/* {
+		reverse_proxy 127.0.0.1:9101
+	}
+	handle_path /api/php/* {
+		root * /opt/stackoff/php
+		# One front controller; the backend path reaches PHP as PATH_INFO.
+		rewrite * /index.php{path}?{query}
+		reverse_proxy 127.0.0.1:9102 {
+			transport fastcgi {
+				split .php
+			}
+		}
+	}
+	handle_path /api/java/* {
+		reverse_proxy 127.0.0.1:9103
+	}
+	handle_path /api/dotnet/* {
+		reverse_proxy 127.0.0.1:9104
+	}
+	handle_path /api/cpp/* {
+		reverse_proxy 127.0.0.1:9105
+	}
+	handle_path /api/python/* {
+		reverse_proxy 127.0.0.1:9106
+	}
+	handle /api/* {
+		header Content-Type application/json
+		respond `{"error":"not_found"}` 404
+	}
+
+	# Shell page at /, frontends under /fe/<name>/. Pages are revalidated, hashed assets cached.
+	# The HTML + JS frontend and the modules it shares are not built, so their names have no
+	# hash: they are revalidated too.
+	handle {
+		root * /opt/stackoff/www
+		@pages path / *.html */ /snippets.json /fe/js/* /fe/common/*
+		header @pages Cache-Control "no-cache"
+		@assets {
+			path *.js *.css
+			not path /fe/js/* /fe/common/*
+		}
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+}

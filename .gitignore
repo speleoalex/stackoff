@@ -1,0 +1,12 @@
+dist/
+data/
+node_modules/
+docs_internal/
+backends/*/vendor/
+backends/dotnet/bin/
+backends/dotnet/obj/
+*.db
+*.db-wal
+*.db-shm
+.playwright-mcp/
+.env

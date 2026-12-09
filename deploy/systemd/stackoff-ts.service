@@ -1,0 +1,11 @@
+[Unit]
+Description=StackOff backend: TypeScript (Bun)
+
+[Service]
+Environment=PORT=9101
+ExecStart=/opt/stackoff/ts/stackoff-ts
+# The 82 MB binary is mapped from disk: its pages count here, so leave room for them.
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=StackOff backend: C# .NET (Native AOT)
+
+[Service]
+Environment=PORT=9104
+ExecStart=/opt/stackoff/dotnet/stackoff-dotnet
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target

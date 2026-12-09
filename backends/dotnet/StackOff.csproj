@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>stackoff-dotnet</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <!-- The server has no ICU, and the app needs no culture-specific behaviour. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Small heap on a 1 GB VM: workstation GC without the background GC thread. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- clang is not installed on the build machine: the ILCompiler can drive gcc instead. -->
+    <CppCompilerAndLinker>gcc</CppCompilerAndLinker>
+    <!-- dist/dotnet/ gets only the binary and libe_sqlite3.so: debug symbols stay in obj/. -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,10 @@
+[Unit]
+Description=StackOff backend: Python
+
+[Service]
+Environment=PORT=9106 PYTHONPATH=/opt/stackoff/python/lib PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/stackoff/python/server.py
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target
