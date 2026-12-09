@@ -45,7 +45,7 @@ Phases 0 to 4 are done and deployed on 09/12/2026 at https://stackoff.sparkilla.
   `Authorization: Bearer $WRITE_PASSWORD`, else 401 `unauthorized`; unset means every write is
   refused. The frontends keep an accepted password in `localStorage`.
 - `/info` has a `server` field (the HTTP server).
-- Statistics (added 09/12/2026, not deployed yet): the shell sends request times, frontend
+- Statistics (deployed 09/12/2026): the shell sends request times, frontend
   load (paint, load, asset bytes, JS heap) and backend memory to `/api/ts/measurements`; the
   `#/stats` view shows median and p90 per combination. Latest 100 values per series.
 - `deploy/`: Caddy block, systemd units with a shared drop-in, PHP-FPM pool, nightly reset timer,
