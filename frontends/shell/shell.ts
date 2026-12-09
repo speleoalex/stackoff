@@ -363,6 +363,8 @@ function pickerLinks<T extends string>(nav: HTMLElement, ids: readonly T[], name
     h("span", { class: "muted" }, label),
     ...ids.map((id) => h("a", { href: href(id), ...currentIf(route.view === "demo" && id === selected) }, names[id])),
   );
+  // On a phone each row scrolls sideways: keep the chosen one in sight.
+  nav.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function renderPickers() {
