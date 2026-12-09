@@ -23,9 +23,9 @@ install -m 0644 "$release/Caddyfile" /etc/caddy/stackoff.caddy
 install -D -m 0600 -o root -g root "$release/stackoff.env" /etc/stackoff/stackoff.env
 rm -f "$release/stackoff.env"
 
-if [ ! -f /var/lib/stackoff/stackoff.db ]; then
-  runuser -u stackoff -- sqlite3 /var/lib/stackoff/stackoff.db ".read /opt/stackoff/db/schema.sql" ".read /opt/stackoff/db/seed.sql"
-fi
+# The schema is idempotent: applied on every deploy, it adds what a new release needs.
+seed=(); [ -f /var/lib/stackoff/stackoff.db ] || seed=(".read /opt/stackoff/db/seed.sql")
+runuser -u stackoff -- sqlite3 /var/lib/stackoff/stackoff.db ".timeout 5000" ".read /opt/stackoff/db/schema.sql" "${seed[@]}"
 
 systemctl daemon-reload
 systemctl enable --quiet "${units[@]}" stackoff-reset.timer

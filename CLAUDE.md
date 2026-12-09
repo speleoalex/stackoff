@@ -45,6 +45,9 @@ Phases 0 to 4 are done and deployed on 09/12/2026 at https://stackoff.sparkilla.
   `Authorization: Bearer $WRITE_PASSWORD`, else 401 `unauthorized`; unset means every write is
   refused. The frontends keep an accepted password in `localStorage`.
 - `/info` has a `server` field (the HTTP server).
+- Statistics (added 09/12/2026, not deployed yet): the shell sends request times, frontend
+  load (paint, load, asset bytes, JS heap) and backend memory to `/api/ts/measurements`; the
+  `#/stats` view shows median and p90 per combination. Latest 100 values per series.
 - `deploy/`: Caddy block, systemd units with a shared drop-in, PHP-FPM pool, nightly reset timer,
   `deploy.sh` (local) and `install.sh` (server). CI in `.github/workflows/ci.yml`.
 
@@ -89,7 +92,14 @@ system Node is 18: `nvm use 24` before `make www`).
 - **One database.** All backends open the same SQLite file (`DB_PATH`), set
   `busy_timeout = 5000`, and use the same SQL. Rules shared by every backend go in
   `db/schema.sql`, not in code. The order number is set by a trigger after the insert, so
-  re-read the row after inserting.
+  re-read the row after inserting. The schema is idempotent and runs in one `BEGIN IMMEDIATE`
+  transaction: `tools/init-db.ts` (every `make run-<name>`) and `install.sh` (every deploy)
+  apply it to existing databases; the seed only goes into a database with no orders.
+- **Measurements are not part of the contract.** Only the TypeScript backend implements
+  `POST`/`GET /measurements` (owner's decision, 09/12/2026); open to anyone, every value
+  validated, capped at 100 per series by a trigger. Its tests live in `backends/ts/test/`, which
+  `tools/backend.sh test` runs only on the throwaway database: never point them at the public
+  site, and do not add them to `conformance/` (that suite also runs against production).
 - **Ports:** ts 9101, php 9102 (`php -S` locally, PHP-FPM FastCGI in production), java 9103,
   dotnet 9104, cpp 9105, python 9106. Env vars: `HOST` (default 127.0.0.1), `PORT`, `DB_PATH`,
   `WRITE_PASSWORD` (`tools/backend.sh run` reads `.env`, `test` sets a random one).
@@ -111,8 +121,9 @@ system Node is 18: `nvm use 24` before `make www`).
   The shell follows the iframe's hash and mirrors it with `replaceState`, and moves the iframe
   with `location.replace`, so history has one entry per step. Each frontend routes on the hash
   with plain links, no router library (a router using `pushState` would not fire `hashchange`).
-- **CSP.** `deploy/Caddyfile` holds the Content-Security-Policy (no inline scripts or styles, no
-  other hosts); `tools/dev-server.ts` reads it from there, so violations show up locally.
+- **Headers.** `deploy/Caddyfile` holds the Content-Security-Policy (no inline scripts or styles,
+  no other hosts) and COOP/COEP (cross-origin isolation, needed for the JS memory measurement);
+  `tools/dev-server.ts` reads the whole header block from there, so violations show up locally.
 - **Build locally, ship artifacts.** Nothing is compiled on the server. `dist/` holds what gets
   deployed. No Docker anywhere on the server.
 
@@ -173,3 +184,8 @@ proxy with automatic certificates. Consequences:
 - ASP.NET watches its content root for configuration changes, and the content root defaults to
   the working directory: started from a home directory, the .NET backend hung at 300 MB. It
   uses the binary's folder instead.
+- Backends started at the same moment each applied the schema at once and one failed with "no
+  such table": the schema is now one `BEGIN IMMEDIATE` transaction, and `init-db.ts` sets a
+  busy timeout first.
+- `kill` on the pid of `tools/backend.sh run php` leaves the `php -S` workers on port 9102 (the
+  script `exec`s php, whose workers are its children): kill the pids `ss -ltnp` shows on 9102.

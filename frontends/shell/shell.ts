@@ -1,5 +1,7 @@
 // The StackOff shell: runs the chosen frontend against the chosen backend in an iframe and shows,
 // next to it, the latency of each request, the backend's memory and the code that answered.
+// It also sends those numbers to the TypeScript backend, which keeps the latest 100 of each
+// series for the stats view.
 import type { RequestReport } from "../common/api";
 import { backends, type Backend } from "../common/backends";
 import { detectLanguage, messages, type Language, type MessageKey } from "./messages";
@@ -22,7 +24,7 @@ interface Snippet {
 type Snippets = Record<string, Record<string, Snippet>>;
 
 type DemoRoute = { view: "demo"; frontend: Frontend; backend: Backend; inner: string };
-type Route = DemoRoute | { view: "compare"; snippet: SnippetName };
+type Route = DemoRoute | { view: "compare"; snippet: SnippetName } | { view: "stats" };
 
 interface Report extends RequestReport {
   frontend: Frontend;
@@ -45,7 +47,7 @@ function h(tag: string, attributes: Record<string, string> = {}, ...children: (N
   return element;
 }
 
-// --- Routes: #/<frontend>/<backend>/<frontend's own route> and #/compare/<snippet> ---
+// --- Routes: #/<frontend>/<backend>/<frontend's own route>, #/compare/<snippet>, #/stats ---
 
 function defaultRoute(): DemoRoute {
   return { view: "demo", frontend: "ts", backend: "ts", inner: "orders" };
@@ -56,6 +58,7 @@ function parseRoute(hash: string): Route | null {
   if (first === "compare") {
     return snippetNames.includes(second as SnippetName) ? { view: "compare", snippet: second as SnippetName } : null;
   }
+  if (first === "stats") return second === undefined ? { view: "stats" } : null;
   if (!frontends.includes(first as Frontend) || !backends.includes(second as Backend)) return null;
   // The frontend validates its own route; here it only has to be harmless inside a URL.
   const inner = rest.join("/");
@@ -63,12 +66,12 @@ function parseRoute(hash: string): Route | null {
 }
 
 function routeHash(target: Route): string {
-  return target.view === "compare"
-    ? `#/compare/${target.snippet}`
-    : `#/${target.frontend}/${target.backend}/${target.inner}`;
+  if (target.view === "compare") return `#/compare/${target.snippet}`;
+  if (target.view === "stats") return "#/stats";
+  return `#/${target.frontend}/${target.backend}/${target.inner}`;
 }
 
-// The compare view keeps the last demo's choices, so the way back leads to the same stacks.
+// The other views keep the last demo's choices, so the way back leads to the same stacks.
 function lastDemo(): DemoRoute {
   if (route.view === "demo") return route;
   const saved = parseRoute(sessionStorage.getItem("stackoff-demo") ?? "");
@@ -104,7 +107,93 @@ function followFrame() {
 frame.addEventListener("load", () => {
   frame.contentWindow?.addEventListener("hashchange", followFrame);
   followFrame();
+  measureFrameLoad();
 });
+
+// --- Measurements for the stats view, sent to the TypeScript backend ---
+
+const isFrontend = (value: unknown): value is Frontend => frontends.includes(value as Frontend);
+const isBackend = (value: unknown): value is Backend => backends.includes(value as Backend);
+
+// Best effort: a lost measurement must never get in the way of the demo. These requests do
+// not go through the frontends' API client, so they never show up in the latency panel.
+function sendMeasurement(backend: Backend, frontend: Frontend | null, values: Record<string, number>) {
+  fetch("/api/ts/measurements", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(frontend ? { frontend, backend, values } : { backend, values }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+// Which combination a document of the iframe belongs to, from its URL: /fe/<frontend>/?backend=<id>.
+function combinationOf(href: string): [Frontend, Backend] | null {
+  const url = new URL(href, location.href);
+  const frontend = url.pathname.split("/")[2];
+  const backend = url.searchParams.get("backend") ?? "ts";
+  return isFrontend(frontend) && isBackend(backend) ? [frontend, backend] : null;
+}
+
+// Loading cost of the frontend, read from the iframe's own Performance Timeline (same origin).
+// Measured a little after the load event, once the first paint has happened.
+function measureFrameLoad() {
+  const page = frame.contentDocument;
+  setTimeout(() => {
+    const view = frame.contentWindow;
+    if (!view || frame.contentDocument !== page) return; // the iframe moved on meanwhile
+    const combination = combinationOf(view.location.href);
+    const navigation = view.performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (!combination || !navigation || navigation.loadEventEnd === 0) return;
+    // HTML, scripts and styles: the API calls are measured apart. Compressed sizes, also for
+    // files that came from the browser cache.
+    const assets = (view.performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+      .filter((entry) => !["fetch", "xmlhttprequest", "beacon"].includes(entry.initiatorType));
+    const values: Record<string, number> = {
+      loadMs: navigation.loadEventEnd,
+      assetBytes: assets.reduce((sum, entry) => sum + entry.encodedBodySize, navigation.encodedBodySize),
+    };
+    const paint = view.performance.getEntriesByName("first-contentful-paint")[0];
+    if (paint) values.paintMs = paint.startTime;
+    sendMeasurement(combination[1], combination[0], values);
+    measureFrameHeap();
+  }, 3000);
+}
+
+interface MemoryAttribution {
+  url: string;
+  container?: { id: string };
+}
+interface MemoryMeasurement {
+  breakdown: { bytes: number; attribution: MemoryAttribution[] }[];
+}
+let heapPending = false;
+
+// JavaScript memory of the iframe. Chromium only, and only in a cross-origin isolated page
+// (the COOP and COEP headers of deploy/Caddyfile). The browser answers after its next garbage
+// collection, which can take a while: the URL in the answer says which page was measured.
+async function measureFrameHeap() {
+  const measure = (performance as { measureUserAgentSpecificMemory?: () => Promise<MemoryMeasurement> }).measureUserAgentSpecificMemory;
+  if (!crossOriginIsolated || !measure || heapPending) return;
+  heapPending = true;
+  try {
+    const result = await measure.call(performance);
+    const inFrame = result.breakdown.filter((entry) => entry.attribution.some((item) => item.container?.id === frame.id));
+    const combination = inFrame[0] && combinationOf(inFrame[0].attribution.find((item) => item.container)!.url);
+    if (combination) sendMeasurement(combination[1], combination[0], { heapBytes: inFrame.reduce((sum, entry) => sum + entry.bytes, 0) });
+  } catch (error) {
+    console.error(error);
+  } finally {
+    heapPending = false;
+  }
+}
+
+// A backend's own memory: one sample a minute at most, while someone looks at it.
+const memorySampledAt = new Map<Backend, number>();
+function sampleBackendMemory(backend: Backend, anonBytes: number, fileBytes: number) {
+  if (Date.now() - (memorySampledAt.get(backend) ?? 0) < 60_000) return;
+  memorySampledAt.set(backend, Date.now());
+  sendMeasurement(backend, null, { anonBytes, fileBytes });
+}
 
 // --- Panels ---
 
@@ -218,6 +307,7 @@ async function refreshMemory() {
       ["httpServer", String(info.server)],
       ["uptime", duration(Number(info.uptimeSeconds))],
     ];
+    sampleBackendMemory(target.backend, anon, file);
     panel.replaceChildren(
       h("span", { class: "bar", "aria-hidden": "true" }, barPart("anon", anon / current), barPart("file", file / current)),
       h("dl", {}, ...rows.flatMap(([label, value]) => [h("dt", { class: label }, t(label)), h("dd", {}, value)])),
@@ -238,7 +328,7 @@ window.addEventListener("message", (event) => {
   if (event.origin !== location.origin || event.source !== frame.contentWindow || data?.type !== "stackoff:request") return;
   if (typeof data.method !== "string" || typeof data.path !== "string" || typeof data.totalMs !== "number") return;
   const target = lastDemo();
-  reports.unshift({
+  const report: Report = {
     type: "stackoff:request",
     method: data.method.slice(0, 10),
     path: data.path.slice(0, 200),
@@ -247,7 +337,13 @@ window.addEventListener("message", (event) => {
     serverMs: typeof data.serverMs === "number" ? data.serverMs : null,
     frontend: target.frontend,
     backend: target.backend,
-  });
+  };
+  reports.unshift(report);
+  // Only successful reads go to the stats: writes and errors would make the series uneven.
+  if (report.method === "GET" && report.status === 200 && report.serverMs !== null && report.totalMs <= 60_000) {
+    const server = Math.min(report.serverMs, report.totalMs);
+    sendMeasurement(report.backend, report.frontend, { totalMs: report.totalMs, serverMs: server, networkMs: report.totalMs - server });
+  }
   reports.splice(8);
   renderRequests();
   renderCode();
@@ -273,10 +369,11 @@ function renderPickers() {
   const target = lastDemo();
   pickerLinks($("#frontends"), frontends, frontendNames, target.frontend, (frontend) => routeHash({ ...target, frontend }));
   pickerLinks($("#backends"), backends, backendNames, target.backend, (backend) => routeHash({ ...target, backend }));
-  const viewSwitch = $<HTMLAnchorElement>("#view-switch");
   const lastSnippet = (reports[0] && snippetFor(reports[0])) ?? "list-orders";
-  viewSwitch.href = route.view === "demo" ? `#/compare/${lastSnippet}` : routeHash(target);
-  viewSwitch.textContent = route.view === "demo" ? t("compare") : t("demo");
+  const views: [Route["view"], string][] = [["demo", routeHash(target)], ["compare", `#/compare/${lastSnippet}`], ["stats", "#/stats"]];
+  const nav = $("#views");
+  nav.setAttribute("aria-label", t("views"));
+  nav.replaceChildren(...views.map(([view, href]) => h("a", { href, ...currentIf(route.view === view) }, t(view))));
 }
 
 function renderCompare(snippet: SnippetName) {
@@ -291,6 +388,79 @@ function renderCompare(snippet: SnippetName) {
   );
 }
 
+// --- Stats view ---
+
+interface Summary {
+  frontend?: string;
+  backend?: string;
+  metric: string;
+  samples: number;
+  median: number;
+  p90: number;
+}
+type StatsData = Record<"requests" | "frontends" | "backends", Summary[]>;
+
+const kilobytes = (bytes: number) => `${Math.round(bytes / 1024)} KB`;
+const formats: Record<string, (value: number) => string> = {
+  totalMs: ms, serverMs: ms, networkMs: ms, paintMs: ms, loadMs: ms,
+  assetBytes: kilobytes, heapBytes: megabytes, anonBytes: megabytes, fileBytes: megabytes,
+};
+
+// One cell: the median, then the 90th percentile and the number of samples.
+function statCell(row: Summary | undefined, extra: (string | Node)[] = []) {
+  if (!row) return h("td", { class: "muted" }, "–");
+  const format = formats[row.metric];
+  return h("td", {},
+    h("strong", {}, format(row.median)),
+    ...extra,
+    h("small", { class: "muted" }, `p90 ${format(row.p90)} · n ${row.samples}`),
+  );
+}
+
+function statTable(caption: MessageKey, note: MessageKey, columns: string[], rows: [string, (Node | string)[]][]) {
+  return h("section", {},
+    h("h3", {}, t(caption)),
+    h("div", { class: "table-wrap" },
+      h("table", {},
+        h("thead", {}, h("tr", {}, h("th", {}, ""), ...columns.map((column) => h("th", { scope: "col" }, column)))),
+        h("tbody", {}, ...rows.map(([name, cells]) => h("tr", {}, h("th", { scope: "row" }, name), ...cells))),
+      ),
+    ),
+    h("p", { class: "muted" }, t(note)),
+  );
+}
+
+async function renderStats() {
+  const panel = $("#stats-content");
+  let data: StatsData;
+  try {
+    const response = await fetch("/api/ts/measurements", { cache: "no-store" });
+    if (!response.ok) throw new Error(`measurements: HTTP ${response.status}`);
+    data = await response.json();
+  } catch (error) {
+    console.error(error);
+    return panel.replaceChildren(h("p", { class: "error", role: "alert" }, t("statsUnavailable")));
+  }
+  if (route.view !== "stats") return; // left the view while waiting
+  const find = (list: Summary[], metric: string, frontend?: string, backend?: string) =>
+    list.find((row) => row.metric === metric && (frontend === undefined || row.frontend === frontend) && (backend === undefined || row.backend === backend));
+  const requestCell = (frontend: Frontend, backend: Backend) => {
+    const [server, network] = ["serverMs", "networkMs"].map((metric) => find(data.requests, metric, frontend, backend));
+    const split = server && network ? [h("small", {}, `${t("server")} ${ms(server.median)} · ${t("network")} ${ms(network.median)}`)] : [];
+    return statCell(find(data.requests, "totalMs", frontend, backend), split);
+  };
+  panel.replaceChildren(
+    statTable("statsRequests", "statsRequestsNote", backends.map((id) => backendNames[id]),
+      frontends.map((frontend) => [frontendNames[frontend], backends.map((backend) => requestCell(frontend, backend))])),
+    statTable("statsFrontends", "statsFrontendsNote", ["paintMs", "loadMs", "assetBytes", "heapBytes"].map((metric) => t(metric as MessageKey)),
+      frontends.map((frontend) => [frontendNames[frontend],
+        ["paintMs", "loadMs", "assetBytes", "heapBytes"].map((metric) => statCell(find(data.frontends, metric, frontend)))])),
+    statTable("statsBackends", "statsBackendsNote", [t("anon"), t("file")],
+      backends.map((backend) => [backendNames[backend],
+        ["anonBytes", "fileBytes"].map((metric) => statCell(find(data.backends, metric, undefined, backend)))])),
+  );
+}
+
 function render() {
   const parsed = parseRoute(location.hash);
   if (!parsed) return location.replace(routeHash(lastDemo()));
@@ -302,11 +472,17 @@ function render() {
   frame.title = t("appFrame");
   $("#demo").hidden = route.view !== "demo";
   $("#compare").hidden = route.view !== "compare";
+  $("#stats").hidden = route.view !== "stats";
   renderPickers();
   if (route.view === "compare") {
     document.title = `${t(route.snippet)} · StackOff`;
     clearTimeout(memoryTimer);
     return renderCompare(route.snippet);
+  }
+  if (route.view === "stats") {
+    document.title = `${t("stats")} · StackOff`;
+    clearTimeout(memoryTimer);
+    return renderStats();
   }
   sessionStorage.setItem("stackoff-demo", routeHash(route));
   document.title = `${frontendNames[route.frontend]} + ${backendNames[route.backend]} · StackOff`;

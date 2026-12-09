@@ -15,7 +15,7 @@
       <nav id="backends" data-label="backend"></nav>
     </div>
     <div class="actions">
-      <a id="view-switch" href="#/compare/list-orders"></a>
+      <nav id="views"></nav>
       <button type="button" id="language" data-text="switchLanguage"></button>
     </div>
   </header>
@@ -44,6 +44,12 @@
     <h2 data-text="compareTitle"></h2>
     <nav id="snippets"></nav>
     <div id="compare-code" class="compare-grid"></div>
+  </main>
+
+  <main id="stats" hidden>
+    <h2 data-text="statsTitle"></h2>
+    <p class="muted" data-text="statsIntro"></p>
+    <div id="stats-content"><p class="muted" data-text="loading"></p></div>
   </main>
 
   <footer><p data-text="noisy"></p></footer>

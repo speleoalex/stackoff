@@ -172,6 +172,88 @@ function info(): Response {
   });
 }
 
+// --- Measurements: speed and memory of every combination, sent by the shell page. Only this
+// backend stores them; they are not part of the orders app. db/schema.sql keeps the latest 100
+// values of each series. Anyone may send them, so every value is checked.
+
+const frontendIds = ["js", "ts", "react", "angular"];
+const backendIds = ["ts", "php", "java", "dotnet", "cpp", "python"];
+// Metrics measured in the browser, per frontend and backend, and a backend's own memory.
+const clientMetrics = ["totalMs", "serverMs", "networkMs", "paintMs", "loadMs", "assetBytes", "heapBytes"];
+const backendMetrics = ["anonBytes", "fileBytes"];
+const maxMs = 60_000;
+const maxBytes = 2 ** 34; // 16 GiB
+
+function validValue(metric: string, value: unknown): value is number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return false;
+  return metric.endsWith("Ms") ? value <= maxMs : Number.isInteger(value) && value <= maxBytes;
+}
+
+async function addMeasurements(request: Request): Promise<Response> {
+  const text = await request.text();
+  if (text.length > 2048) return fail(400, "bad_request");
+  let input: unknown;
+  try {
+    input = JSON.parse(text);
+  } catch {
+    return fail(400, "bad_request");
+  }
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return fail(400, "bad_request");
+
+  const { frontend = null, backend, values, ...extra } = input as Record<string, unknown>;
+  const fields: Record<string, string> = {};
+  if (frontend !== null && !frontendIds.includes(frontend as string)) fields.frontend = "a frontend id, or absent";
+  if (!backendIds.includes(backend as string)) fields.backend = "a backend id";
+  const metrics = frontend === null ? backendMetrics : clientMetrics;
+  const entries = typeof values === "object" && values !== null && !Array.isArray(values) ? Object.entries(values) : [];
+  if (entries.length === 0) fields.values = "an object of metric values";
+  for (const [metric, value] of entries) {
+    if (!metrics.includes(metric)) fields[metric] = `not a metric here: ${metrics.join(", ")}`;
+    else if (!validValue(metric, value)) fields[metric] = metric.endsWith("Ms") ? `0 to ${maxMs} ms` : "whole bytes, 0 to 16 GiB";
+  }
+  for (const key of Object.keys(extra)) fields[key] = "unknown field";
+  if (Object.keys(fields).length > 0) return fail(400, "validation", fields);
+
+  const insert = db.query(`INSERT INTO measurements (frontend, backend, metric, value) VALUES (?, ?, ?, ?)`);
+  db.transaction(() => {
+    for (const [metric, value] of entries) insert.run(frontend as string | null, backend as string, metric, value as number);
+  })();
+  return new Response(null, { status: 204 });
+}
+
+interface Summary {
+  metric: string;
+  samples: number;
+  median: number;
+  p90: number;
+}
+
+// Median and 90th percentile of each series (nearest rank), grouped by the given columns.
+function summarize(groupBy: "frontend, backend" | "frontend" | "backend", metrics: string[]) {
+  const which = metrics.map(() => "?").join(", ");
+  return db
+    .query<Summary & Record<string, string>, string[]>(
+      `WITH ranked AS (
+         SELECT ${groupBy}, metric, value,
+                ROW_NUMBER() OVER (PARTITION BY ${groupBy}, metric ORDER BY value) AS position,
+                COUNT(*) OVER (PARTITION BY ${groupBy}, metric) AS samples
+         FROM measurements WHERE metric IN (${which}))
+       SELECT ${groupBy}, metric, samples,
+              MIN(CASE WHEN position >= samples * 0.5 THEN value END) AS median,
+              MIN(CASE WHEN position >= samples * 0.9 THEN value END) AS p90
+       FROM ranked GROUP BY ${groupBy}, metric ORDER BY ${groupBy}, metric`,
+    )
+    .all(...metrics);
+}
+
+function measurementSummary(): Response {
+  return json({
+    requests: summarize("frontend, backend", ["totalMs", "serverMs", "networkMs"]),
+    frontends: summarize("frontend", ["paintMs", "loadMs", "assetBytes", "heapBytes"]),
+    backends: summarize("backend", backendMetrics),
+  });
+}
+
 function route(request: Request): Response | Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -185,6 +267,8 @@ function route(request: Request): Response | Promise<Response> {
   if (method === "GET" && path.startsWith("/orders/")) return getOrder(path.slice("/orders/".length));
   if (method === "GET" && path === "/stats/customers") return customerStats();
   if (method === "GET" && path === "/info") return info();
+  if (method === "POST" && path === "/measurements") return addMeasurements(request);
+  if (method === "GET" && path === "/measurements") return measurementSummary();
   return fail(404, "not_found");
 }
 

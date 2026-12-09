@@ -6,6 +6,10 @@ stackoff.sparkilla.com {
 	header {
 		# Everything is served from this origin: no CDN, no inline scripts or styles.
 		Content-Security-Policy "default-src 'self'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
+		# Cross-origin isolation: lets the page measure the frontend's JavaScript memory
+		# (performance.measureUserAgentSpecificMemory). Costs nothing, nothing comes from elsewhere.
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Embedder-Policy require-corp
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
 		-Server

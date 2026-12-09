@@ -13,7 +13,8 @@ and shows next to it:
   it runs on;
 - how long each request took, split into server time and network time.
 
-A second view puts one function side by side in every language.
+A second view puts one function side by side in every language, and a third collects these
+measurements from every visitor and compares all the combinations.
 
 All backends implement one contract ([contract/openapi.yaml](contract/openapi.yaml)), pass one
 test suite ([conformance/](conformance/)) and share one SQLite database: an order created through
@@ -68,9 +69,9 @@ newer. Each backend adds its own toolchain, needed only to build or run that bac
 Every download is pinned by SHA-256 in [tools/fetch.sh](tools/fetch.sh) calls.
 
 ```bash
-make db             # data/stackoff.db: schema and five seed orders
+make db             # data/stackoff.db: schema, plus five seed orders when it has none
 make run-ts         # one backend on its local port (also run-php, run-java, run-dotnet, run-cpp, run-python)
-make test-ts        # conformance suite against one backend, on a throwaway database
+make test-ts        # conformance suite (plus backends/<name>/test/, if any) on a throwaway database
 make test           # the same for all six
 make www            # shell page, frontends and code snippets into dist/www/
 make dev            # build dist/www and serve it on http://127.0.0.1:9100
@@ -115,10 +116,13 @@ the field next time, for every frontend and backend; one it refuses is forgotten
 |---|---|
 | `#/<frontend>/<backend>/<view>` | the demo, e.g. `#/react/cpp/orders/3`: React talking to C++, on order 3 |
 | `#/compare/<function>` | one function in every language: `list-orders`, `get-order`, `create-order`, `customer-stats`, `memory`, `server-timing` |
+| `#/stats` | speed and memory of every combination, from every visitor's browser |
 
 The address bar follows the app inside the iframe, so back and forward work and any state can
 be shared as a link. Italian and English, light and dark theme following the system. The page
-loads nothing from other hosts, and the Content-Security-Policy forbids it.
+loads nothing from other hosts, and the Content-Security-Policy forbids it. It is also
+cross-origin isolated (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`), which
+lets it measure the JavaScript memory of the frontend.
 
 ## How the code gets on screen
 
@@ -156,6 +160,28 @@ is what runs.
   time apart.
 - The demo runs on a free 1/8 OCPU virtual machine with 1 GB of RAM. Absolute numbers are noisy;
   the comparison between stacks is the point.
+
+### Statistics
+
+The page sends what it measures to `/api/ts/measurements`, and `#/stats` shows the median and
+the 90th percentile of each series:
+
+- every successful GET request: total, server and network time, per frontend and backend;
+- every load of a frontend, read from the iframe's Performance Timeline: first contentful paint,
+  load event, compressed size of its HTML, JavaScript and CSS, and its JavaScript memory
+  (`performance.measureUserAgentSpecificMemory()`, Chromium only);
+- each backend's `anonBytes` and `fileBytes` from `/info`, at most once a minute per visitor.
+
+The database keeps only the latest 100 values of each series (a trigger in
+[db/schema.sql](db/schema.sql)), so the table never grows. Anyone can send values, so the
+backend checks every one: known frontend and backend ids, known metrics, times from 0 to 60 s,
+whole bytes up to 16 GiB. The median shrugs off the odd wrong value.
+
+Only the TypeScript backend stores and summarizes them: they are not part of the orders app, so
+they are not in the contract and the other backends do not implement them. Their tests are in
+[backends/ts/test/](backends/ts/test/), run by `make test-ts` on a throwaway database, never
+against the public site. The page's own calls to this endpoint do not show up in the latency
+panel.
 
 ## Known differences between backends
 

@@ -3,7 +3,8 @@
 #   tools/backend.sh run  <name>   start it in the foreground on its port (data/stackoff.db),
 #                                  with the variables of .env that are not already set
 #   tools/backend.sh test <name>   start it on a throwaway copy of the database with a random
-#                                  write password, run the conformance suite against it, stop it
+#                                  write password, run the conformance suite (and the backend's
+#                                  own tests in backends/<name>/test/) against it, stop it
 #   tools/backend.sh port <name>   print its local port (used by tools/dev-server.ts)
 # Backends with a build (java, dotnet, cpp, python) run from dist/: make build-<name> first.
 set -euo pipefail
@@ -47,7 +48,7 @@ case "$action" in
         [ -n "${!key+set}" ] || export "$key=$value"
       done <"$root/.env"
     fi
-    [ -f "$DB_PATH" ] || bun "$root/tools/init-db.ts" "$DB_PATH"
+    bun "$root/tools/init-db.ts" "$DB_PATH" >/dev/null # creates it, or adds what the schema gained
     start
     ;;
   test)
@@ -69,7 +70,10 @@ case "$action" in
       sleep 0.1
     done
     cd "$root"
-    BASE_URL="http://$HOST:$PORT" bun test conformance/ || { echo "--- $name server log"; cat "$work/server.log"; exit 1; }
+    # The contract suite, plus the backend's own tests if it has any (backends/<name>/test/).
+    tests=(conformance/)
+    [ -d "backends/$name/test" ] && tests+=("backends/$name/test/")
+    BASE_URL="http://$HOST:$PORT" bun test "${tests[@]}" || { echo "--- $name server log"; cat "$work/server.log"; exit 1; }
     ;;
   *) echo "$usage" >&2; exit 2 ;;
 esac

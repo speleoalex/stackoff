@@ -13,7 +13,16 @@ const ports = Object.fromEntries(
   backends.map((name) => [name, Bun.spawnSync([join(root, "tools", "backend.sh"), "port", name], { env: { PATH: process.env.PATH } }).stdout.toString().trim()]),
 );
 
-const csp = (await Bun.file(join(root, "deploy", "Caddyfile")).text()).match(/Content-Security-Policy "([^"]+)"/)![1];
+// The response headers of the Caddy site block (CSP, cross-origin isolation, ...), so a
+// violation shows up here first. Lines starting with "-" remove a header: nothing to add.
+const caddyHeaders = Object.fromEntries(
+  (await Bun.file(join(root, "deploy", "Caddyfile")).text())
+    .match(/\n\theader \{\n([\s\S]*?)\n\t\}/)![1]
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /^[A-Z]/.test(line))
+    .map((line) => line.match(/^(\S+)\s+"?(.*?)"?$/)!.slice(1, 3)),
+);
 
 async function proxy(request: Request, url: URL): Promise<Response> {
   const [, , name, ...rest] = url.pathname.split("/");
@@ -36,9 +45,8 @@ function serveFile(pathname: string): Response {
   if (file !== www && !file.startsWith(www + sep)) return new Response("Not found", { status: 404 });
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
   if (!existsSync(file)) return new Response("Not found", { status: 404 });
-  // Pages are revalidated so a rebuild shows up at once (their assets have hashed names), and
-  // carry the production Content-Security-Policy, so a violation shows up here first.
-  const headers: Record<string, string> = file.endsWith(".html") ? { "Cache-Control": "no-cache", "Content-Security-Policy": csp } : {};
+  // Pages are revalidated so a rebuild shows up at once (their assets have hashed names).
+  const headers: Record<string, string> = file.endsWith(".html") ? { ...caddyHeaders, "Cache-Control": "no-cache" } : caddyHeaders;
   return new Response(Bun.file(file), { headers });
 }
 

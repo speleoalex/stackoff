@@ -1,4 +1,5 @@
-// Creates (or resets) the shared SQLite database: schema, then seed data.
+// Creates the shared SQLite database or brings an existing one up to date: applies the schema
+// (idempotent), then the seed orders only if there are no orders yet.
 // Usage: bun tools/init-db.ts [path]   (default data/stackoff.db)
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
@@ -9,8 +10,9 @@ const dbDir = join(import.meta.dir, "..", "db");
 mkdirSync(dirname(path), { recursive: true });
 
 const db = new Database(path, { create: true });
+db.exec("PRAGMA busy_timeout = 5000"); // another backend may be applying the schema right now
 db.exec(await Bun.file(join(dbDir, "schema.sql")).text());
-db.exec(await Bun.file(join(dbDir, "seed.sql")).text());
-const { count } = db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM orders").get()!;
+const orders = () => db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM orders").get()!.count;
+if (orders() === 0) db.exec(await Bun.file(join(dbDir, "seed.sql")).text());
+console.log(`${path}: schema applied, ${orders()} orders`);
 db.close();
-console.log(`${path}: schema applied, ${count} seed orders`);

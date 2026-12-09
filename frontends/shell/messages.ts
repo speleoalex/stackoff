@@ -41,6 +41,25 @@ const it = {
   "create-order": "Nuovo ordine",
   "customer-stats": "Statistiche clienti",
   "server-timing": "Server-Timing",
+  views: "Viste",
+  stats: "Statistiche",
+  loading: "Caricamento…",
+  statsTitle: "Velocità e memoria di ogni combinazione",
+  statsIntro:
+    "Misure raccolte dai browser di chi usa la demo, gli ultimi 100 valori di ogni serie. In grassetto la mediana, sotto il 90° percentile (p90) e il numero di campioni (n).",
+  statsRequests: "Richieste GET: tempo totale",
+  statsRequestsNote:
+    "Righe: frontend, colonne: backend. Il tempo del server dipende dal backend, la rete anche da dove si trova il browser. Contano solo le letture riuscite.",
+  statsFrontends: "Caricamento dei frontend",
+  statsFrontendsNote:
+    "Prima visualizzazione e caricamento completo includono anche le visite con i file già nella cache del browser. La memoria JavaScript si misura solo in Chrome ed Edge.",
+  statsBackends: "Memoria dei backend",
+  statsBackendsNote: "Un campione al minuto per backend, mentre qualcuno lo usa.",
+  statsUnavailable: "Le statistiche non sono disponibili in questo momento.",
+  paintMs: "Prima visualizzazione",
+  loadMs: "Caricamento completo",
+  assetBytes: "HTML, JS e CSS",
+  heapBytes: "Memoria JavaScript",
 };
 
 const en: Record<keyof typeof it, string> = {
@@ -85,6 +104,25 @@ const en: Record<keyof typeof it, string> = {
   "create-order": "Create an order",
   "customer-stats": "Customer stats",
   "server-timing": "Server-Timing",
+  views: "Views",
+  stats: "Statistics",
+  loading: "Loading…",
+  statsTitle: "Speed and memory of every combination",
+  statsIntro:
+    "Measured in the browsers of the people using the demo, the latest 100 values of each series. The median in bold, below it the 90th percentile (p90) and the number of samples (n).",
+  statsRequests: "GET requests: total time",
+  statsRequestsNote:
+    "Rows: frontends, columns: backends. Server time depends on the backend, network time also on where the browser is. Successful reads only.",
+  statsFrontends: "Frontend loading",
+  statsFrontendsNote:
+    "First paint and full load include visits with the files already in the browser cache. JavaScript memory is measured in Chrome and Edge only.",
+  statsBackends: "Backend memory",
+  statsBackendsNote: "One sample a minute per backend, while someone uses it.",
+  statsUnavailable: "Statistics are not available right now.",
+  paintMs: "First paint",
+  loadMs: "Full load",
+  assetBytes: "HTML, JS and CSS",
+  heapBytes: "JavaScript memory",
 };
 
 export const messages = { it, en };
