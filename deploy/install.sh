@@ -46,9 +46,13 @@ else
   echo "Caddy not reloaded: add 'import stackoff.caddy' to /etc/caddy/Caddyfile, then systemctl reload caddy" >&2
 fi
 
-sleep 2
+# On 1/8 of a CPU, Java and Python take several seconds to start.
 for port in 9101 9103 9104 9105 9106; do
-  curl -fsS -o /dev/null "http://127.0.0.1:$port/health" || echo "no answer on port $port" >&2
+  for _ in $(seq 1 30); do
+    curl -fs -o /dev/null "http://127.0.0.1:$port/health" && continue 2
+    sleep 1
+  done
+  echo "no answer on port $port" >&2
 done
 systemctl --no-pager --lines=0 status "${units[@]}" | grep -E '●|Memory:'
 free -m

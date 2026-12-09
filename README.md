@@ -21,8 +21,8 @@ PHP is listed by the C++ backend a moment later.
 
 Live demo: <https://stackoff.sparkilla.com>
 
-> Status: deployed. The Python backend, the HTML + JS frontend and the write password are ready
-> and tested locally, not on the server yet.
+> Status: deployed. Every backend passes the conformance suite locally and through the public
+> site.
 
 ## The stacks
 

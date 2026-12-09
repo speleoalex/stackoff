@@ -37,25 +37,23 @@ Phases 0 to 4 are done and deployed on 09/12/2026 at https://stackoff.sparkilla.
 
 - Six backends in `backends/<name>/`, each passing the 32 conformance tests directly
   (`make test`) and behind the production Caddy block (tested with a local Caddy 2.11 and
-  `php-cgi -b` standing in for PHP-FPM). Python (FastAPI, added 09/12/2026) is not deployed yet.
+  `php-cgi -b` standing in for PHP-FPM), and through the public site.
 - Shell page `frontends/shell/`, frontends `frontends/{js,ts,react,angular}/`, shared code in
   `frontends/common/` (API client and timing report, types, dictionaries, styles). The `js`
-  frontend (added 09/12/2026, not deployed yet) has no build step.
-- Write password (added 09/12/2026, not deployed yet): `POST /orders` needs
+  frontend has no build step.
+- Write password: `POST /orders` needs
   `Authorization: Bearer $WRITE_PASSWORD`, else 401 `unauthorized`; unset means every write is
   refused. The frontends keep an accepted password in `localStorage`.
-- `/info` has a `server` field (the HTTP server), added 09/12/2026, not deployed yet.
+- `/info` has a `server` field (the HTTP server).
 - `deploy/`: Caddy block, systemd units with a shared drop-in, PHP-FPM pool, nightly reset timer,
   `deploy.sh` (local) and `install.sh` (server). CI in `.github/workflows/ci.yml`.
 
-Server side (09/12/2026): DNS, Caddy block, certificate, packages and the first five backends
-are in place; they passed the conformance suite through the public site before the password
-existed. Access, state,
-backup and rollback notes are in `docs_internal/SERVER.md` (git-ignored).
-
-Not done: deploying the js frontend, Python, the `server` field and the password. Redeploying is
+Server side (09/12/2026): everything above is deployed, the password in
+`/etc/stackoff/stackoff.env`; all six backends pass 32/32 through the public site. Access, state,
+backup and rollback notes are in `docs_internal/SERVER.md` (git-ignored). Redeploying is
 `make release && STACKOFF_SSH=<host> deploy/deploy.sh` (it needs `.env`); still ask the owner
-first.
+first. A public conformance run leaves test orders: `sudo systemctl start stackoff-reset.service`
+removes them.
 
 ## Commands
 
