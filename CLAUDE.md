@@ -135,7 +135,9 @@ proxy with automatic certificates. Consequences:
 
 - total budget for StackOff ~150-200 MB of anonymous memory (~89 MB used on 09/12/2026; file
   pages come on top but the kernel reclaims them); each backend is a systemd unit with `MemoryMax=` and
-  sandboxing (`ProtectSystem=strict`, `ReadWritePaths=` only the database directory);
+  sandboxing (`ProtectSystem=strict`, `ReadWritePaths=` only the database directory,
+  `IPAddressAllow=localhost` only: the server routes the VPN, so a backend must not reach it);
+  all units run in `stackoff.slice`, `CPUQuota=100%` of the two vCPUs;
 - never touch the WireGuard configuration or the existing Caddy sites; add a separate
   `stackoff.sparkilla.com` block and reload Caddy;
 - the VM's public IP is ephemeral: if the VM is recreated, the DNS record must follow;
@@ -189,3 +191,7 @@ proxy with automatic certificates. Consequences:
   busy timeout first.
 - `kill` on the pid of `tools/backend.sh run php` leaves the `php -S` workers on port 9102 (the
   script `exec`s php, whose workers are its children): kill the pids `ss -ltnp` shows on 9102.
+- A transient unit named `stackoff-*` (handy to test the sandbox: `systemd-run --unit=stackoff-x`)
+  inherits the drop-in, `Restart=on-failure` included, which wins over `-p Restart=no`: a failing
+  test command restarts forever. Wrap it so it exits 0 (`sh -c 'curl ...; echo $?'`). The
+  network filter drops packets silently, so a blocked curl ends in a timeout (exit 28).

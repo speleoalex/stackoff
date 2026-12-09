@@ -1,0 +1,8 @@
+# Every StackOff unit runs in this slice (Slice= in stackoff-.service.d/common.conf).
+[Unit]
+Description=StackOff: all backends and the nightly reset
+
+[Slice]
+# The VM has two vCPUs: all of StackOff together gets at most one, so a flood of requests
+# cannot starve SSH, Caddy's other sites or the system.
+CPUQuota=100%

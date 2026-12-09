@@ -228,7 +228,9 @@ Caddy, and prints the memory of every unit. It never edits other sites.
 
 Each backend unit has a `MemoryMax=` and a shared sandbox
 ([deploy/systemd/stackoff-.service.d/common.conf](deploy/systemd/stackoff-.service.d/common.conf)):
-read-only system, writable database directory only. A timer restores the seed orders every night
+read-only system, writable database directory only, network limited to localhost (a backend
+taken over could reach neither the internet nor the VPN peers the server routes to). All the
+units run in [stackoff.slice](deploy/systemd/stackoff.slice), capped at one of the two vCPUs. A timer restores the seed orders every night
 at 04:00; visitors' orders are also capped at the latest 200 by the database itself.
 
 ## Layout
