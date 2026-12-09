@@ -34,6 +34,15 @@ jobs:
       # ubuntu-24.04 ships python3 3.12, the server's version; uv installs the backend's packages.
       - uses: astral-sh/setup-uv@v10.4.2 # no moving major tag for this one
 
+      # The pinned third-party files (checked by SHA-256 anyway) are downloaded once, not on every
+      # run: Maven Central rate-limits busy CI runners.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            backends/java/vendor
+            backends/cpp/vendor
+          key: vendor-${{ hashFiles('backends/java/build.sh', 'backends/cpp/Makefile') }}
+
       - name: Type check
         run: make check
       - name: Build the backends
