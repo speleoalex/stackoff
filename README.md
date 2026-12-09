@@ -140,10 +140,16 @@ is what runs.
 - **Memory.** On the server every backend is a `stackoff-<name>.service` systemd unit and reports
   the `memory.current` and `memory.peak` of its own cgroup: all its processes, which is the only
   fair number for PHP-FPM. Elsewhere it falls back to the process resident set (`VmRSS`).
-  `GET /info` returns it; the page asks every 5 seconds and after each request. The cgroup counts
-  the pages of the binary and of the runtime too, so a big binary (Bun's 82 MB) weighs more here
-  than in the process RSS. A file page is charged to whoever reads it first, so the deploy
-  drops the page cache before starting the backends.
+  `GET /info` returns it; the page asks every 5 seconds and after each request. The total is
+  split in two, from the cgroup's `memory.stat` (or `RssAnon` and `RssFile` of the process):
+  - **process** (`anonBytes`): heap and stacks, kept as long as the backend runs. This is the
+    cost that matters, and the one the server budget is about.
+  - **cached files** (`fileBytes`): pages of the binary, the runtime, the libraries and the
+    database file read from disk. The kernel frees them as soon as the memory is needed
+    elsewhere. This is why Bun looks heavy (its 82 MB binary) while using about 5 MB of its own.
+
+  A file page is charged to whoever reads it first, so the deploy drops the page cache before
+  starting the backends: each one is then charged for its own files.
 - **Latency.** Every response carries `Server-Timing: app;dur=<ms>`, the time spent in the
   handler. The frontend times the whole request in the browser and posts both numbers to the
   page ([frontends/common/api.js](frontends/common/api.js)), which shows server time and network

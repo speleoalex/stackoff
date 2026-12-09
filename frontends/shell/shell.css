@@ -53,6 +53,13 @@ ol li { display: grid; gap: 0.2rem; font-size: 0.9em; }
 .bar { display: flex; height: 0.5rem; border-radius: 0.25rem; overflow: hidden; background: var(--line); }
 .bar .server { background: var(--server); }
 .bar .network { background: var(--network); }
+/* Memory: the same two colours, with a matching mark before the label. */
+.bar .anon, dt.anon::before { background: var(--server); }
+.bar .file, dt.file::before { background: var(--network); }
+#memory .bar { margin-bottom: 0.5rem; }
+dt.anon::before, dt.file::before {
+  content: ""; display: inline-block; width: 0.6em; height: 0.6em; margin-right: 0.4em; border-radius: 0.15em;
+}
 .split { font-variant-numeric: tabular-nums; }
 
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0 0 0.25rem; }

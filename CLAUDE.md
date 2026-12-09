@@ -83,7 +83,8 @@ system Node is 18: `nvm use 24` before `make www`).
   `customer` trimmed, unknown body fields rejected as `validation`, ids validated as positive
   integers (`abc`, `0`, `-1`, `1.5` → 400), `createdBy` = the backend id, `Location` header on 201,
   `GET /info` memory from the cgroup under systemd (`stackoff-<name>.service`) else from
-  `/proc/self/status`, the write password checked in constant time before the body is parsed.
+  `/proc/self/status`, split into `anonBytes` (heap, stacks) and `fileBytes` (page cache of
+  binaries and database), the write password checked in constant time before the body is parsed.
   The TypeScript backend is the reference implementation of all of this.
 - **One database.** All backends open the same SQLite file (`DB_PATH`), set
   `busy_timeout = 5000`, and use the same SQL. Rules shared by every backend go in
@@ -121,7 +122,8 @@ Oracle Always Free VM, x86_64, Ubuntu 24.04, 952 MB RAM with ~590 MB available, 
 1/8 OCPU burstable. It is the owner's **WireGuard VPN server** and already runs Caddy as reverse
 proxy with automatic certificates. Consequences:
 
-- total budget for StackOff ~150-200 MB; each backend is a systemd unit with `MemoryMax=` and
+- total budget for StackOff ~150-200 MB of anonymous memory (~89 MB used on 09/12/2026; file
+  pages come on top but the kernel reclaims them); each backend is a systemd unit with `MemoryMax=` and
   sandboxing (`ProtectSystem=strict`, `ReadWritePaths=` only the database directory);
 - never touch the WireGuard configuration or the existing Caddy sites; add a separate
   `stackoff.sparkilla.com` block and reload Caddy;
@@ -168,3 +170,6 @@ proxy with automatic certificates. Consequences:
   `uv pip install --target ... --python-platform x86_64-manylinux_2_28 --require-hashes`.
 - Caddy's FastCGI transport passes `Authorization` to PHP as `HTTP_AUTHORIZATION` (verified
   locally); Starlette decodes headers as latin-1, so the Python backend encodes back to compare.
+- ASP.NET watches its content root for configuration changes, and the content root defaults to
+  the working directory: started from a home directory, the .NET backend hung at 300 MB. It
+  uses the binary's folder instead.

@@ -126,20 +126,36 @@ function customerStats(): Response {
 
 // @snippet memory
 // Under systemd (stackoff-*.service) the cgroup counts every process of the service;
-// anywhere else fall back to this process's resident memory.
+// anywhere else fall back to this process's resident memory. Both split it into anonymous
+// memory (heap, stacks: freed only when the process ends) and file pages (binaries, libraries,
+// the database file: the kernel drops them when memory runs short).
 function memoryUsage() {
   try {
     const cgroup = readFileSync("/proc/self/cgroup", "utf8").trim().split("::")[1];
     if (/\/stackoff-[a-z]+\.service$/.test(cgroup)) {
-      const read = (file: string) => Number(readFileSync(`/sys/fs/cgroup${cgroup}/${file}`, "utf8"));
-      return { currentBytes: read("memory.current"), peakBytes: read("memory.peak"), source: "cgroup" };
+      const read = (file: string) => readFileSync(`/sys/fs/cgroup${cgroup}/${file}`, "utf8");
+      const stat = read("memory.stat");
+      const field = (key: string) => Number(stat.match(new RegExp(`^${key} (\\d+)$`, "m"))![1]);
+      return {
+        currentBytes: Number(read("memory.current")),
+        peakBytes: Number(read("memory.peak")),
+        anonBytes: field("anon"),
+        fileBytes: field("file"),
+        source: "cgroup",
+      };
     }
   } catch {
     // Not Linux, or cgroup v1: use the process numbers below.
   }
   const status = readFileSync("/proc/self/status", "utf8");
   const kib = (key: string) => Number(status.match(new RegExp(`^${key}:\\s+(\\d+) kB`, "m"))![1]) * 1024;
-  return { currentBytes: kib("VmRSS"), peakBytes: kib("VmHWM"), source: "process" };
+  return {
+    currentBytes: kib("VmRSS"),
+    peakBytes: kib("VmHWM"),
+    anonBytes: kib("RssAnon"),
+    fileBytes: kib("RssFile"),
+    source: "process",
+  };
 }
 // @end
 

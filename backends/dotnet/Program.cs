@@ -141,7 +141,9 @@ IResult CustomerStats()
 
 // @snippet memory
 // Under systemd (stackoff-*.service) the cgroup counts every process of the service;
-// anywhere else fall back to this process's resident memory.
+// anywhere else fall back to this process's resident memory. Both split it into anonymous
+// memory (heap, stacks: freed only when the process ends) and file pages (binaries, libraries,
+// the database file: the kernel drops them when memory runs short).
 static Memory MemoryUsage()
 {
     try
@@ -149,8 +151,12 @@ static Memory MemoryUsage()
         var cgroup = File.ReadAllText("/proc/self/cgroup").Trim().Split("::")[1];
         if (Regex.IsMatch(cgroup, @"/stackoff-[a-z]+\.service\z"))
         {
-            long Read(string file) => long.Parse(File.ReadAllText($"/sys/fs/cgroup{cgroup}/{file}"));
-            return new(Read("memory.current"), Read("memory.peak"), "cgroup");
+            string Read(string file) => File.ReadAllText($"/sys/fs/cgroup{cgroup}/{file}");
+            var stat = Read("memory.stat");
+            long Field(string key) =>
+                long.Parse(Regex.Match(stat, $@"^{key} (\d+)$", RegexOptions.Multiline).Groups[1].Value);
+            return new(long.Parse(Read("memory.current")), long.Parse(Read("memory.peak")),
+                Field("anon"), Field("file"), "cgroup");
         }
     }
     catch
@@ -160,7 +166,7 @@ static Memory MemoryUsage()
     var status = File.ReadAllText("/proc/self/status");
     long Kib(string key) =>
         long.Parse(Regex.Match(status, $@"^{key}:\s+(\d+) kB", RegexOptions.Multiline).Groups[1].Value) * 1024;
-    return new(Kib("VmRSS"), Kib("VmHWM"), "process");
+    return new(Kib("VmRSS"), Kib("VmHWM"), Kib("RssAnon"), Kib("RssFile"), "process");
 }
 // @end
 
@@ -174,7 +180,9 @@ IResult Info() => Results.Ok(new RuntimeInfo(
     UptimeSeconds: Math.Round(Stopwatch.GetElapsedTime(startedAt).TotalSeconds, 2),
     Memory: MemoryUsage()));
 
-var builder = WebApplication.CreateSlimBuilder(args);
+// The content root defaults to the working directory, which ASP.NET watches for configuration
+// changes: started from a home directory it hung, scanning it, at 300 MB. Use the binary's folder.
+var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
 builder.WebHost.UseUrls($"http://{host}:{port}"); // HOST and PORT, as every backend, not ASPNETCORE_URLS
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning); // no log line per request
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.TypeInfoResolverChain.Insert(0, AppJson.Default));
@@ -221,7 +229,7 @@ record Order(long Id, string Number, string Customer, long TotalCents, string St
 record CustomerTotal(string Customer, long Orders, long TotalCents);
 record ErrorBody(string Error, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? Fields);
 record Health(string Status);
-record Memory(long CurrentBytes, long PeakBytes, string Source);
+record Memory(long CurrentBytes, long PeakBytes, long AnonBytes, long FileBytes, string Source);
 record RuntimeInfo(string Backend, string Language, string Runtime, string Framework, string Server, int Pid, double UptimeSeconds, Memory Memory);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]

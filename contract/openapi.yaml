@@ -198,10 +198,22 @@ components:
         uptimeSeconds: { type: number, minimum: 0 }
         memory:
           type: object
-          required: [currentBytes, peakBytes, source]
+          required: [currentBytes, peakBytes, anonBytes, fileBytes, source]
           properties:
             currentBytes: { type: integer, minimum: 1 }
             peakBytes: { type: integer, minimum: 1 }
+            anonBytes:
+              type: integer
+              minimum: 1
+              description: >-
+                Anonymous memory (heap, stacks): freed only when the process ends. `anon` of
+                memory.stat for `cgroup`, RssAnon for `process`.
+            fileBytes:
+              type: integer
+              minimum: 0
+              description: >-
+                File pages (binaries, libraries, the database file): the kernel drops them when
+                memory runs short. `file` of memory.stat for `cgroup`, RssFile for `process`.
             source:
               type: string
               enum: [cgroup, process]

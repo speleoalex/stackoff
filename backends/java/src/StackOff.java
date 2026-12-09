@@ -55,7 +55,7 @@ public final class StackOff {
 
     record Order(long id, String number, String customer, long totalCents, String status, String createdBy) {}
     record CustomerStats(String customer, long orders, long totalCents) {}
-    record Memory(long currentBytes, long peakBytes, String source) {}
+    record Memory(long currentBytes, long peakBytes, long anonBytes, long fileBytes, String source) {}
     record Info(String backend, String language, String runtime, String framework, String server,
                 long pid, double uptimeSeconds, Memory memory) {}
     record Failure(String error, Map<String, String> fields) {} // Gson omits null fields
@@ -191,25 +191,35 @@ public final class StackOff {
 
     // @snippet memory
     // Under systemd (stackoff-*.service) the cgroup counts every process of the service;
-    // anywhere else fall back to this process's resident memory.
+    // anywhere else fall back to this process's resident memory. Both split it into anonymous
+    // memory (heap, stacks: freed only when the process ends) and file pages (binaries, libraries,
+    // the database file: the kernel drops them when memory runs short).
     static Memory memoryUsage() throws IOException {
         try {
             String cgroup = Files.readString(Path.of("/proc/self/cgroup")).trim().split("::")[1];
             if (Pattern.compile("/stackoff-[a-z]+\\.service$").matcher(cgroup).find()) {
                 Path dir = Path.of("/sys/fs/cgroup" + cgroup);
+                String stat = Files.readString(dir.resolve("memory.stat"));
                 return new Memory(Long.parseLong(Files.readString(dir.resolve("memory.current")).trim()),
-                        Long.parseLong(Files.readString(dir.resolve("memory.peak")).trim()), "cgroup");
+                        Long.parseLong(Files.readString(dir.resolve("memory.peak")).trim()),
+                        number(stat, "^anon (\\d+)$"), number(stat, "^file (\\d+)$"), "cgroup");
             }
         } catch (IOException | RuntimeException notCgroupV2) {
             // Not Linux, or cgroup v1: use the process numbers below.
         }
         String status = Files.readString(Path.of("/proc/self/status"));
-        return new Memory(kibibytes(status, "VmRSS") * 1024, kibibytes(status, "VmHWM") * 1024, "process");
+        return new Memory(kibibytes(status, "VmRSS"), kibibytes(status, "VmHWM"),
+                kibibytes(status, "RssAnon"), kibibytes(status, "RssFile"), "process");
     }
 
     static long kibibytes(String status, String key) {
-        Matcher match = Pattern.compile("^" + key + ":\\s+(\\d+) kB", Pattern.MULTILINE).matcher(status);
-        if (!match.find()) throw new IllegalStateException(key + " missing from /proc/self/status");
+        return number(status, "^" + key + ":\\s+(\\d+) kB") * 1024;
+    }
+
+    // The first group of a line-anchored pattern, as a number.
+    static long number(String text, String pattern) {
+        Matcher match = Pattern.compile(pattern, Pattern.MULTILINE).matcher(text);
+        if (!match.find()) throw new IllegalStateException("no match for " + pattern);
         return Long.parseLong(match.group(1));
     }
     // @end

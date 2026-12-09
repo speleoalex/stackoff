@@ -189,22 +189,28 @@ std::string readFile(const std::string& path) {
 
 // @snippet memory
 // Under systemd (stackoff-*.service) the cgroup counts every process of the service;
-// anywhere else fall back to this process's resident memory.
+// anywhere else fall back to this process's resident memory. Both split it into anonymous
+// memory (heap, stacks: freed only when the process ends) and file pages (binaries, libraries,
+// the database file: the kernel drops them when memory runs short).
 json memoryUsage() {
   try {
     std::string cgroup = readFile("/proc/self/cgroup");
     auto start = cgroup.find("::");
     cgroup = start == std::string::npos ? "" : cgroup.substr(start + 2, cgroup.find('\n', start) - start - 2);
     if (std::regex_search(cgroup, std::regex(R"(/stackoff-[a-z]+\.service$)"))) {
-      auto read = [&](const char* file) { return std::stoll(readFile("/sys/fs/cgroup" + cgroup + "/" + file)); };
-      return {{"currentBytes", read("memory.current")}, {"peakBytes", read("memory.peak")}, {"source", "cgroup"}};
+      auto read = [&](const char* file) { return readFile("/sys/fs/cgroup" + cgroup + "/" + file); };
+      std::string stat = "\n" + read("memory.stat"); // every key then follows a newline
+      auto field = [&](const std::string& key) { return std::stoll(stat.substr(stat.find("\n" + key + " ") + key.size() + 2)); };
+      return {{"currentBytes", std::stoll(read("memory.current"))}, {"peakBytes", std::stoll(read("memory.peak"))},
+              {"anonBytes", field("anon")}, {"fileBytes", field("file")}, {"source", "cgroup"}};
     }
   } catch (const std::exception&) {
     // Not Linux, or cgroup v1: use the process numbers below.
   }
   std::string status = readFile("/proc/self/status");
   auto kib = [&](const std::string& key) { return std::stoll(status.substr(status.find("\n" + key + ":") + key.size() + 2)) * 1024; };
-  return {{"currentBytes", kib("VmRSS")}, {"peakBytes", kib("VmHWM")}, {"source", "process"}};
+  return {{"currentBytes", kib("VmRSS")}, {"peakBytes", kib("VmHWM")},
+          {"anonBytes", kib("RssAnon")}, {"fileBytes", kib("RssFile")}, {"source", "process"}};
 }
 // @end
 

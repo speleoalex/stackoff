@@ -16,6 +16,10 @@ const it = {
   memory: "Memoria",
   current: "Adesso",
   peak: "Picco",
+  anon: "Processo",
+  file: "File in cache",
+  memoryParts:
+    "Processo: heap e stack, restano finché il backend gira. File in cache: binari, librerie e database letti dal disco; il kernel li libera quando la memoria serve ad altro.",
   sourceCgroup: "tutto il servizio (cgroup)",
   sourceProcess: "solo il processo (RSS)",
   runtime: "Runtime",
@@ -56,6 +60,10 @@ const en: Record<keyof typeof it, string> = {
   memory: "Memory",
   current: "Now",
   peak: "Peak",
+  anon: "Process",
+  file: "Cached files",
+  memoryParts:
+    "Process: heap and stacks, kept while the backend runs. Cached files: binaries, libraries and the database read from disk; the kernel frees them when the memory is needed elsewhere.",
   sourceCgroup: "whole service (cgroup)",
   sourceProcess: "process only (RSS)",
   runtime: "Runtime",

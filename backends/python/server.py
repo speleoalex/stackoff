@@ -153,24 +153,39 @@ async def customer_stats():
 
 # @snippet memory
 # Under systemd (stackoff-*.service) the cgroup counts every process of the service;
-# anywhere else fall back to this process's resident memory.
+# anywhere else fall back to this process's resident memory. Both split it into anonymous
+# memory (heap, stacks: freed only when the process ends) and file pages (binaries, libraries,
+# the database file: the kernel drops them when memory runs short).
 def memory_usage() -> dict:
     try:
         with open("/proc/self/cgroup") as file:
             cgroup = file.read().strip().split("::")[1]
         if re.search(r"/stackoff-[a-z]+\.service\Z", cgroup):
-            def read(name: str) -> int:
+            def read(name: str) -> str:
                 with open(f"/sys/fs/cgroup{cgroup}/{name}") as file:
-                    return int(file.read())
-            return {"currentBytes": read("memory.current"), "peakBytes": read("memory.peak"), "source": "cgroup"}
-    except (OSError, IndexError, ValueError):
+                    return file.read()
+            stat = dict(line.split() for line in read("memory.stat").splitlines())
+            return {
+                "currentBytes": int(read("memory.current")),
+                "peakBytes": int(read("memory.peak")),
+                "anonBytes": int(stat["anon"]),
+                "fileBytes": int(stat["file"]),
+                "source": "cgroup",
+            }
+    except (OSError, IndexError, KeyError, ValueError):
         pass  # not Linux, or cgroup v1: use the process numbers below
     with open("/proc/self/status") as file:
         status = file.read()
 
     def kib(key: str) -> int:
         return int(re.search(rf"^{key}:\s+(\d+) kB", status, re.MULTILINE).group(1)) * 1024
-    return {"currentBytes": kib("VmRSS"), "peakBytes": kib("VmHWM"), "source": "process"}
+    return {
+        "currentBytes": kib("VmRSS"),
+        "peakBytes": kib("VmHWM"),
+        "anonBytes": kib("RssAnon"),
+        "fileBytes": kib("RssFile"),
+        "source": "process",
+    }
 # @end
 
 

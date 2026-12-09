@@ -136,6 +136,13 @@ function ms(value: number) {
   return `${value < 10 ? value.toFixed(2) : value.toFixed(1)} ms`;
 }
 
+// Widths through the CSSOM, not style="": the Content-Security-Policy forbids inline styles.
+function barPart(kind: string, fraction: number) {
+  const element = h("span", { class: kind });
+  element.style.width = `${Math.max(0, fraction) * 100}%`;
+  return element;
+}
+
 function renderRequests() {
   const list = $("#requests");
   if (reports.length === 0) return list.replaceChildren(h("li", { class: "muted" }, t("noRequests")));
@@ -143,12 +150,7 @@ function renderRequests() {
   list.replaceChildren(
     ...reports.map((report) => {
       const server = Math.min(report.serverMs ?? 0, report.totalMs);
-      // Widths through the CSSOM, not style="": the Content-Security-Policy forbids inline styles.
-      const part = (kind: string, ms: number) => {
-        const element = h("span", { class: kind });
-        element.style.width = `${(ms / slowest) * 100}%`;
-        return element;
-      };
+      const part = (kind: string, ms: number) => barPart(kind, ms / slowest);
       const bar = h("span", { class: "bar", "aria-hidden": "true" }, part("server", server), part("network", report.totalMs - server));
       const split = report.serverMs === null
         ? ms(report.totalMs)
@@ -203,8 +205,13 @@ async function refreshMemory() {
     const info = await response.json();
     if (!response.ok || typeof info?.memory?.currentBytes !== "number") throw new Error(`info: HTTP ${response.status}`);
     if (lastDemo().backend !== target.backend) return; // switched backend while waiting
+    const current = info.memory.currentBytes;
+    const anon = Number(info.memory.anonBytes);
+    const file = Number(info.memory.fileBytes);
     const rows: [MessageKey, string][] = [
-      ["current", megabytes(info.memory.currentBytes)],
+      ["current", megabytes(current)],
+      ["anon", megabytes(anon)],
+      ["file", megabytes(file)],
       ["peak", megabytes(Number(info.memory.peakBytes))],
       ["runtime", String(info.runtime)],
       ["framework", String(info.framework)],
@@ -212,8 +219,10 @@ async function refreshMemory() {
       ["uptime", duration(Number(info.uptimeSeconds))],
     ];
     panel.replaceChildren(
-      h("dl", {}, ...rows.flatMap(([label, value]) => [h("dt", {}, t(label)), h("dd", {}, value)])),
+      h("span", { class: "bar", "aria-hidden": "true" }, barPart("anon", anon / current), barPart("file", file / current)),
+      h("dl", {}, ...rows.flatMap(([label, value]) => [h("dt", { class: label }, t(label)), h("dd", {}, value)])),
       h("p", { class: "muted" }, info.memory.source === "cgroup" ? t("sourceCgroup") : t("sourceProcess")),
+      h("p", { class: "muted" }, t("memoryParts")),
     );
   } catch (error) {
     console.error(error);

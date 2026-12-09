@@ -71,6 +71,10 @@ describe("health and info", () => {
     expect(body.uptimeSeconds).toBeGreaterThanOrEqual(0);
     expect(body.memory.currentBytes).toBeGreaterThan(0);
     expect(body.memory.peakBytes).toBeGreaterThanOrEqual(body.memory.currentBytes);
+    expect(Number.isInteger(body.memory.anonBytes) && body.memory.anonBytes > 0).toBe(true);
+    expect(Number.isInteger(body.memory.fileBytes) && body.memory.fileBytes >= 0).toBe(true);
+    // Read a moment apart, so only roughly: the two parts cannot exceed the whole by much.
+    expect(body.memory.anonBytes + body.memory.fileBytes).toBeLessThan(body.memory.currentBytes * 1.5);
     expect(["cgroup", "process"]).toContain(body.memory.source);
   });
 });

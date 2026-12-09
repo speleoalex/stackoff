@@ -150,17 +150,33 @@ function customerStats(): array
 
 // @snippet memory
 // Under systemd (stackoff-*.service) the cgroup counts every process of the service, all the
-// PHP-FPM workers included; anywhere else fall back to this process's resident memory.
+// PHP-FPM workers included; anywhere else fall back to this process's resident memory. Both
+// split it into anonymous memory (heap, stacks: freed only when the process ends) and file pages
+// (binaries, libraries, the database file: the kernel drops them when memory runs short).
 function memoryUsage(): array
 {
     $cgroup = explode('::', trim((string) @file_get_contents('/proc/self/cgroup')))[1] ?? '';
     if (preg_match('/\/stackoff-[a-z]+\.service$/D', $cgroup)) {
-        $read = fn(string $file) => (int) file_get_contents("/sys/fs/cgroup$cgroup/$file");
-        return ['currentBytes' => $read('memory.current'), 'peakBytes' => $read('memory.peak'), 'source' => 'cgroup'];
+        $read = fn(string $file) => (string) file_get_contents("/sys/fs/cgroup$cgroup/$file");
+        $stat = $read('memory.stat');
+        $field = fn(string $key) => preg_match("/^$key (\\d+)$/m", $stat, $match) ? (int) $match[1] : 0;
+        return [
+            'currentBytes' => (int) $read('memory.current'),
+            'peakBytes' => (int) $read('memory.peak'),
+            'anonBytes' => $field('anon'),
+            'fileBytes' => $field('file'),
+            'source' => 'cgroup',
+        ];
     }
     $status = file_get_contents('/proc/self/status');
     $kib = fn(string $key) => preg_match("/^$key:\\s+(\\d+) kB/m", $status, $match) ? (int) $match[1] * 1024 : 0;
-    return ['currentBytes' => $kib('VmRSS'), 'peakBytes' => $kib('VmHWM'), 'source' => 'process'];
+    return [
+        'currentBytes' => $kib('VmRSS'),
+        'peakBytes' => $kib('VmHWM'),
+        'anonBytes' => $kib('RssAnon'),
+        'fileBytes' => $kib('RssFile'),
+        'source' => 'process',
+    ];
 }
 // @end
 
