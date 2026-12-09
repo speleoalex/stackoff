@@ -58,6 +58,12 @@ th, td { padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); text-ali
 th[scope="row"], thead th:first-child { text-align: left; }
 td small { display: block; font-size: 0.8em; }
 td.best { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+/* Place in the ranking, a small number before the value. */
+.rank {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.4em; height: 1.4em;
+  margin-right: 0.35em; padding: 0 0.2em; border: 1px solid var(--line); border-radius: 0.7em;
+  font-size: 0.7em; font-weight: 600; color: var(--muted); vertical-align: 0.15em;
+}
 td small:not(.muted) { color: var(--muted); }
 
 ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }

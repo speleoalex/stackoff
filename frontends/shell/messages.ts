@@ -46,7 +46,7 @@ const it = {
   loading: "Caricamento…",
   statsTitle: "Velocità e memoria di ogni combinazione",
   statsIntro:
-    "Misure raccolte dai browser di chi usa la demo, gli ultimi 100 valori di ogni serie. In grassetto la mediana, sotto il 90° percentile (p90) e il numero di campioni (n). 🏆 segna il valore più basso della tabella delle richieste e di ogni colonna delle altre, tra le serie con almeno 5 campioni.",
+    "Misure raccolte dai browser di chi usa la demo, gli ultimi 100 valori di ogni serie. In grassetto la mediana, sotto il 90° percentile (p90) e il numero di campioni (n). Classifica dal valore più basso, il migliore per tutte queste misure: 🏆 il primo, un numerino la posizione degli altri. Una classifica per la tabella delle richieste, una per ogni colonna delle altre, tra le serie con almeno 5 campioni.",
   statsRequests: "Richieste GET: tempo totale",
   statsRequestsNote:
     "Righe: frontend, colonne: backend. Il tempo del server dipende dal backend, la rete anche da dove si trova il browser. Contano solo le letture riuscite.",
@@ -60,7 +60,7 @@ const it = {
   loadMs: "Caricamento completo",
   assetBytes: "HTML, JS e CSS",
   heapBytes: "Memoria JavaScript",
-  best: "Il migliore",
+  rank: "Posizione",
 };
 
 const en: Record<keyof typeof it, string> = {
@@ -110,7 +110,7 @@ const en: Record<keyof typeof it, string> = {
   loading: "Loading…",
   statsTitle: "Speed and memory of every combination",
   statsIntro:
-    "Measured in the browsers of the people using the demo, the latest 100 values of each series. The median in bold, below it the 90th percentile (p90) and the number of samples (n). 🏆 marks the lowest value of the request table and of each column of the others, among the series with at least 5 samples.",
+    "Measured in the browsers of the people using the demo, the latest 100 values of each series. The median in bold, below it the 90th percentile (p90) and the number of samples (n). Ranked from the lowest value, the best for all of these measures: 🏆 for the first, a small number for the place of the others. One ranking for the request table, one for each column of the others, among the series with at least 5 samples.",
   statsRequests: "GET requests: total time",
   statsRequestsNote:
     "Rows: frontends, columns: backends. Server time depends on the backend, network time also on where the browser is. Successful reads only.",
@@ -124,7 +124,7 @@ const en: Record<keyof typeof it, string> = {
   loadMs: "Full load",
   assetBytes: "HTML, JS and CSS",
   heapBytes: "JavaScript memory",
-  best: "The best",
+  rank: "Rank",
 };
 
 export const messages = { it, en };
