@@ -363,7 +363,11 @@ function pickerLinks<T extends string>(nav: HTMLElement, ids: readonly T[], name
     h("span", { class: "muted" }, label),
     ...ids.map((id) => h("a", { href: href(id), ...currentIf(route.view === "demo" && id === selected) }, names[id])),
   );
-  // On a phone each row scrolls sideways: keep the chosen one in sight.
+  showCurrent(nav);
+}
+
+// On a phone each row scrolls sideways: keep the chosen link in sight.
+function showCurrent(nav: HTMLElement) {
   nav.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
@@ -376,6 +380,7 @@ function renderPickers() {
   const nav = $("#views");
   nav.setAttribute("aria-label", t("views"));
   nav.replaceChildren(...views.map(([view, href]) => h("a", { href, ...currentIf(route.view === view) }, t(view))));
+  showCurrent(nav);
 }
 
 function renderCompare(snippet: SnippetName) {
@@ -463,7 +468,8 @@ async function renderStats() {
     list.find((row) => row.metric === metric && (frontend === undefined || row.frontend === frontend) && (backend === undefined || row.backend === backend));
   const requestCell = (frontend: Frontend, backend: Backend) => {
     const [server, network] = ["serverMs", "networkMs"].map((metric) => find(data.requests, metric, frontend, backend));
-    const split = server && network ? [h("small", {}, `${t("server")} ${ms(server.median)} · ${t("network")} ${ms(network.median)}`)] : [];
+    const split = server && network
+      ? [h("small", {}, `${t("server")} ${ms(server.median)}`), h("small", {}, `${t("network")} ${ms(network.median)}`)] : [];
     return statCell(find(data.requests, "totalMs", frontend, backend), requestRank, split);
   };
   // One ranking for the request table, all combinations together; one per column in the others.

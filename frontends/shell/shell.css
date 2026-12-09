@@ -55,7 +55,11 @@ aside section, #compare { background: var(--panel); border: 1px solid var(--line
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; font-size: 0.9em; font-variant-numeric: tabular-nums; }
 th, td { padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
-th[scope="row"], thead th:first-child { text-align: left; }
+/* A value never breaks inside; the row names stay in view while the table scrolls sideways. */
+td { white-space: nowrap; }
+th[scope="row"], thead th:first-child {
+  text-align: left; position: sticky; left: 0; z-index: 1; background: var(--panel); box-shadow: inset -1px 0 var(--line);
+}
 td small { display: block; font-size: 0.8em; }
 td.best { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 /* Place in the ranking, a small number before the value. */
@@ -114,6 +118,9 @@ footer { padding: 0 1rem 1rem; font-size: 0.85em; color: var(--muted); }
   .pickers { flex-direction: column; gap: 0.5rem; }
   .top nav { flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none; }
   .top nav a, .top nav > span, .actions button { flex: none; white-space: nowrap; }
+  #stats { margin: 0.5rem; padding: 0.5rem 0.75rem; }
+  table { font-size: 0.85em; }
+  th, td { padding: 0.35rem 0.5rem; }
   .top nav > span { position: sticky; left: 0; z-index: 1; align-self: stretch; display: flex; align-items: center; padding-right: 0.25rem; background: var(--panel); }
 }
 
