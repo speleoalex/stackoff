@@ -19,28 +19,35 @@ h2 { font-size: 1rem; margin: 0 0 0.5rem; }
 .muted { color: var(--muted); }
 .error { color: light-dark(#b71c1c, #ef9a9a); }
 
-/* Two bands: name and views above, the frontend and backend pickers below. */
+/* Header: name, frontend and backend, views, language. One row on a wide screen; on a narrower
+   one the pickers go to a second row; on a phone the views get their own row too. */
 .top {
-  display: grid; grid-template-columns: auto 1fr; grid-template-areas: "brand actions" "pickers pickers";
-  align-items: center; gap: 0.5rem 1.5rem;
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "brand pickers views language"; align-items: center; gap: 0.5rem 1.5rem;
   padding: 0.5rem 1rem; background: var(--panel); border-bottom: 1px solid var(--line);
 }
-/* Name on the first line, tagline small below it: the bar stays one row on a laptop. */
 .brand { grid-area: brand; display: flex; flex-direction: column; color: inherit; text-decoration: none; line-height: 1.2; }
 .brand strong { font-size: 1.25rem; }
 .brand span { color: var(--muted); font-size: 0.75rem; }
-.pickers { grid-area: pickers; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
+.pickers { grid-area: pickers; display: flex; gap: 0.5rem 1rem; min-width: 0; }
+.pickers label { display: flex; align-items: center; gap: 0.4rem; min-width: 0; font-size: 0.85em; color: var(--muted); }
+.pickers select {
+  min-height: 44px; min-width: 0; padding: 0 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem;
+  background: var(--panel); color: CanvasText; font: inherit; font-size: 1rem; cursor: pointer;
+}
+#views { grid-area: views; justify-self: end; }
 .top nav, #snippets { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
-.top nav > span { margin-right: 0.25rem; font-size: 0.85em; }
-.top nav a, #snippets a, .actions a, .actions button {
+.top nav a, #snippets a, #language {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.75rem;
   border: 1px solid var(--line); border-radius: 0.5rem; color: inherit; text-decoration: none;
   background: transparent; font: inherit; cursor: pointer;
 }
+/* Language: small, both codes, the current one in bold. */
+#language { grid-area: language; gap: 0.3em; min-height: 2.25rem; padding: 0 0.5rem; font-size: 0.8em; color: var(--muted); }
+#language [aria-current] { color: CanvasText; font-weight: 700; }
 .top nav a[aria-current="page"], #snippets a[aria-current="page"] {
   background: var(--accent); border-color: var(--accent); color: light-dark(#fff, #0b1a33); font-weight: 600;
 }
-.actions { grid-area: actions; justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 
 #demo:not([hidden]) {
   flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); gap: 1rem; padding: 1rem;
@@ -110,18 +117,20 @@ footer { padding: 0 1rem 1rem; font-size: 0.85em; color: var(--muted); }
 .hljs-variable, .hljs-params, .hljs-attr, .hljs-property { color: light-dark(#0b57d0, #8ab4f8); }
 .hljs-meta { color: light-dark(#6e7781, #8b949e); }
 
-/* Phones: one row per group, scrolling sideways inside the row (never the page). */
+@media (max-width: 72rem) {
+  .top { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "brand views language" "pickers pickers pickers"; }
+}
+
+/* Phones: name and language, then the views scrolling sideways (never the page), then the pickers. */
 @media (max-width: 40rem) {
-  .top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "actions" "pickers"; }
-  .actions, .pickers { justify-self: stretch; min-width: 0; flex-wrap: nowrap; }
-  .actions { justify-content: flex-start; }
-  .pickers { flex-direction: column; gap: 0.5rem; }
-  .top nav { flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none; }
-  .top nav a, .top nav > span, .actions button { flex: none; white-space: nowrap; }
+  .top { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand language" "views views" "pickers pickers"; }
+  #views { justify-self: stretch; flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+  #views a { flex: none; white-space: nowrap; }
+  .pickers { display: grid; grid-template-columns: 1fr 1fr; }
+  .pickers label { flex-direction: column; align-items: stretch; gap: 0.1rem; }
   #stats { margin: 0.5rem; padding: 0.5rem 0.75rem; }
   table { font-size: 0.85em; }
   th, td { padding: 0.35rem 0.5rem; }
-  .top nav > span { position: sticky; left: 0; z-index: 1; align-self: stretch; display: flex; align-items: center; padding-right: 0.25rem; background: var(--panel); }
 }
 
 @media (max-width: 60rem) {

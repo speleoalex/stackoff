@@ -356,31 +356,23 @@ document.addEventListener("visibilitychange", () => {
 
 // --- Rendering ---
 
-function pickerLinks<T extends string>(nav: HTMLElement, ids: readonly T[], names: Record<T, string>, selected: T, href: (id: T) => string) {
-  const label = t(nav.dataset.label as MessageKey);
-  nav.setAttribute("aria-label", label);
-  nav.replaceChildren(
-    h("span", { class: "muted" }, label),
-    ...ids.map((id) => h("a", { href: href(id), ...currentIf(route.view === "demo" && id === selected) }, names[id])),
-  );
-  showCurrent(nav);
-}
-
-// On a phone each row scrolls sideways: keep the chosen link in sight.
-function showCurrent(nav: HTMLElement) {
-  nav.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+// A choice of frontend or backend: picking one opens the demo with it.
+function picker<T extends string>(select: HTMLSelectElement, ids: readonly T[], names: Record<T, string>, selected: T, href: (id: T) => string) {
+  select.replaceChildren(...ids.map((id) => h("option", { value: href(id) }, names[id])));
+  select.value = href(selected);
 }
 
 function renderPickers() {
   const target = lastDemo();
-  pickerLinks($("#frontends"), frontends, frontendNames, target.frontend, (frontend) => routeHash({ ...target, frontend }));
-  pickerLinks($("#backends"), backends, backendNames, target.backend, (backend) => routeHash({ ...target, backend }));
+  picker($<HTMLSelectElement>("#frontends"), frontends, frontendNames, target.frontend, (frontend) => routeHash({ ...target, frontend }));
+  picker($<HTMLSelectElement>("#backends"), backends, backendNames, target.backend, (backend) => routeHash({ ...target, backend }));
   const lastSnippet = (reports[0] && snippetFor(reports[0])) ?? "list-orders";
   const views: [Route["view"], string][] = [["demo", routeHash(target)], ["compare", `#/compare/${lastSnippet}`], ["stats", "#/stats"]];
   const nav = $("#views");
   nav.setAttribute("aria-label", t("views"));
   nav.replaceChildren(...views.map(([view, href]) => h("a", { href, ...currentIf(route.view === view) }, t(view))));
-  showCurrent(nav);
+  // On a phone the row scrolls sideways: keep the current view in sight.
+  nav.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function renderCompare(snippet: SnippetName) {
@@ -500,6 +492,11 @@ function render() {
     element.textContent = t(element.dataset.text as MessageKey);
   }
   frame.title = t("appFrame");
+  // Both languages, the current one marked; the label says what a press does.
+  $("#language").replaceChildren(...(["en", "it"] as const).flatMap((id, index) =>
+    [...(index ? ["·"] : []), h("span", currentIf(id === language), id.toUpperCase())]));
+  $("#language").setAttribute("aria-label", t("switchLanguage"));
+  $("#language").title = t("switchLanguage");
   $("#demo").hidden = route.view !== "demo";
   $("#compare").hidden = route.view !== "compare";
   $("#stats").hidden = route.view !== "stats";
@@ -527,6 +524,9 @@ $("#language").addEventListener("click", () => {
   localStorage.setItem("stackoff-language", language);
   render();
 });
+for (const select of document.querySelectorAll<HTMLSelectElement>(".pickers select")) {
+  select.addEventListener("change", () => (location.hash = select.value));
+}
 window.addEventListener("hashchange", render);
 
 fetch("snippets.json")
